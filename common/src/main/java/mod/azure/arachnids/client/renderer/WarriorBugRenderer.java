@@ -20,11 +20,6 @@ public class WarriorBugRenderer extends AzEntityRenderer<WarriorBug> {
     public WarriorBugRenderer(EntityRendererProvider.Context context) {
         super(
             AzEntityRendererConfig.<WarriorBug>builder(MODEL, TEXTURE)
-                .setRenderEntry(contextPipeline -> {
-                    contextPipeline.animatable().updateAnimations();
-
-                    return contextPipeline;
-                })
                 .setModelRenderer(ArachnidCrawlingModelRenderer::new)
                 .setAnimatorProvider(WarriorAnimator::new)
                 .setDeathMaxRotation(0F)

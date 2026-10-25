@@ -18,5 +18,10 @@ public class NeoForgeClientMod {
         event.registerEntityRenderer(EntityRegistry.HOPPERBUG.get(), HopperBugRenderer::new);
         event.registerEntityRenderer(EntityRegistry.CHARIOTBUG.get(), ChariotBugRenderer::new);
         event.registerEntityRenderer(EntityRegistry.BRAINBUG.get(), BrainBugRenderer::new);
+        event.registerEntityRenderer(EntityRegistry.PLASMABUG.get(), PlasmaBugRenderer::new);
+        event.registerEntityRenderer(EntityRegistry.TANKERBUG.get(), TankerBugRenderer::new);
+        event.registerEntityRenderer(EntityRegistry.SCORPIONBUG.get(), ScorpionBugRenderer::new);
+        event.registerEntityRenderer(EntityRegistry.PLASMA_SHELL.get(), PlasmaProjectileRenderer.sized(2.2F));
+        event.registerEntityRenderer(EntityRegistry.SCORPION_BOLT.get(), PlasmaProjectileRenderer.sized(1.0F));
     }
 }

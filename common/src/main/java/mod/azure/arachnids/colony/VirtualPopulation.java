@@ -12,6 +12,69 @@ public final class VirtualPopulation {
 
     private int virtualHoppers = 0;
 
+    private int virtualTankers = 0;
+
+    private int virtualPlasmas = 0;
+
+    private int virtualScorpions = 0;
+
+    public int getVirtualTankers() {
+        return virtualTankers;
+    }
+
+    public int getVirtualPlasmas() {
+        return virtualPlasmas;
+    }
+
+    public int getVirtualScorpions() {
+        return virtualScorpions;
+    }
+
+    public void killVirtualTanker() {
+        virtualTankers = Math.max(0, virtualTankers - 1);
+    }
+
+    public void killVirtualPlasma() {
+        virtualPlasmas = Math.max(0, virtualPlasmas - 1);
+    }
+
+    public void killVirtualScorpion() {
+        virtualScorpions = Math.max(0, virtualScorpions - 1);
+    }
+
+    public void regenTanker(int count) {
+        virtualTankers += count;
+    }
+
+    public void regenPlasma(int count) {
+        virtualPlasmas += count;
+    }
+
+    public void regenScorpion(int count) {
+        virtualScorpions += count;
+    }
+
+    public boolean takeVirtualTanker() {
+        if (virtualTankers <= 0)
+            return false;
+        virtualTankers--;
+        return true;
+    }
+
+    public boolean takeVirtualPlasma() {
+        if (virtualPlasmas <= 0)
+            return false;
+        virtualPlasmas--;
+        return true;
+    }
+
+    public boolean takeVirtualScorpion() {
+        if (virtualScorpions <= 0)
+            return false;
+        virtualScorpions--;
+        return true;
+    }
+
     public int getVirtualChariots() {
         return virtualChariots;
     }
@@ -77,7 +140,7 @@ public final class VirtualPopulation {
     }
 
     public int total() {
-        return virtualWorkers + virtualWarriors + virtualHoppers;
+        return virtualWorkers + virtualWarriors + virtualHoppers + virtualTankers + virtualPlasmas + virtualScorpions;
     }
 
     public CompoundTag save() {
@@ -87,6 +150,9 @@ public final class VirtualPopulation {
         tag.putInt("Warriors", virtualWarriors);
         tag.putInt("Hoppers", virtualHoppers);
         tag.putInt("Chariots", virtualChariots);
+        tag.putInt("Tankers", virtualTankers);
+        tag.putInt("Plasmas", virtualPlasmas);
+        tag.putInt("Scorpions", virtualScorpions);
 
         return tag;
     }
@@ -96,10 +162,22 @@ public final class VirtualPopulation {
         setVirtualWarriors(tag.getInt("Warriors"));
         setVirtualHoppers(tag.getInt("Hoppers"));
         setVirtualChariots(tag.getInt("Chariots"));
+        virtualTankers = Math.max(0, tag.getInt("Tankers"));
+        virtualPlasmas = Math.max(0, tag.getInt("Plasmas"));
+        virtualScorpions = Math.max(0, tag.getInt("Scorpions"));
     }
 
     @Override
     public String toString() {
-        return String.format("VirtualPop{w=%d, wa=%d, h=%d}", virtualWorkers, virtualWarriors, virtualHoppers);
+        return String.format(
+            "VirtualPop{w=%d, wa=%d, h=%d, c=%d, t=%d, p=%d, s=%d}",
+            virtualWorkers,
+            virtualWarriors,
+            virtualHoppers,
+            virtualChariots,
+            virtualTankers,
+            virtualPlasmas,
+            virtualScorpions
+        );
     }
 }

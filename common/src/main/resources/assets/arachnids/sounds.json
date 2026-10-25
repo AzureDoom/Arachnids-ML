@@ -250,5 +250,40 @@
 				"name": "arachnids:worker_hurt"
 			}
 		]
+	},
+	"arachnids.plasma_range": {
+		"sounds": [
+			{
+				"name": "arachnids:plasma_range"
+			}
+		]
+	},
+	"arachnids.scorpion_melee": {
+		"sounds": [
+			{
+				"name": "arachnids:scorpion_melee"
+			}
+		]
+	},
+	"arachnids.scorpion_ranged": {
+		"sounds": [
+			{
+				"name": "arachnids:scorpion_ranged"
+			}
+		]
+	},
+	"arachnids.tanker_ranged": {
+		"sounds": [
+			{
+				"name": "arachnids:tanker_ranged"
+			}
+		]
+	},
+	"arachnids.tanker_stomp": {
+		"sounds": [
+			{
+				"name": "arachnids:tanker_stomp"
+			}
+		]
 	}
 }

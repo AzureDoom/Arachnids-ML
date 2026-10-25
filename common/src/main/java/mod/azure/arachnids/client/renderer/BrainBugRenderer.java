@@ -19,11 +19,6 @@ public class BrainBugRenderer extends AzEntityRenderer<BrainBug> {
     public BrainBugRenderer(EntityRendererProvider.Context context) {
         super(
             AzEntityRendererConfig.<BrainBug>builder(MODEL, TEXTURE)
-                .setRenderEntry(contextPipeline -> {
-                    contextPipeline.animatable().updateAnimations();
-
-                    return contextPipeline;
-                })
                 .setAnimatorProvider(BrainAnimator::new)
                 .setDeathMaxRotation(0F)
                 .setShadowRadius(2.7F)

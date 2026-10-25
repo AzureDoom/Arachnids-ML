@@ -50,6 +50,48 @@ public class SoundRegistry {
 
     public static Supplier<SoundEvent> WORKER_IDLE = registerSound("arachnids.worker_idle");
 
+    public static Supplier<SoundEvent> PLASMA_DEATH = registerSound("arachnids.plasma_death");
+
+    public static Supplier<SoundEvent> PLASMA_HURT = registerSound("arachnids.plasma_hurt");
+
+    public static Supplier<SoundEvent> PLASMA_IDLE = registerSound("arachnids.plasma_idle");
+
+    public static Supplier<SoundEvent> PLASMA_RANGE = registerSound("arachnids.plasma_range");
+
+    public static Supplier<SoundEvent> SCORPION_HURT = registerSound("arachnids.scorpion_hurt");
+
+    public static Supplier<SoundEvent> SCORPION_DEATH = registerSound("arachnids.scorpion_death");
+
+    public static Supplier<SoundEvent> SCORPION_IDLE = registerSound("arachnids.scorpion_idle");
+
+    public static Supplier<SoundEvent> SCORPION_MELEE = registerSound("arachnids.scorpion_melee");
+
+    public static Supplier<SoundEvent> SCORPION_RANGED = registerSound("arachnids.scorpion_ranged");
+
+    public static Supplier<SoundEvent> TANKER_DEATH = registerSound("arachnids.tanker_death");
+
+    public static Supplier<SoundEvent> TANKER_HURT = registerSound("arachnids.tanker_hurt");
+
+    public static Supplier<SoundEvent> TANKER_IDLE = registerSound("arachnids.tanker_idle");
+
+    public static Supplier<SoundEvent> TANKER_RANGED = registerSound("arachnids.tanker_ranged");
+
+    public static Supplier<SoundEvent> TANKER_STOMP = registerSound("arachnids.tanker_stomp");
+
+    public static Supplier<SoundEvent> TANKER_ATTACK = registerSound("arachnids.tanker_attack");
+
+    public static Supplier<SoundEvent> TANKER_POWERUP = registerSound("arachnids.tanker_powerup");
+
+    public static Supplier<SoundEvent> TANKER_MOVING = registerSound("arachnids.tanker_moving");
+
+    public static Supplier<SoundEvent> PLASMA_ATTACK = registerSound("arachnids.plasma_attack");
+
+    public static Supplier<SoundEvent> PLASMA_MOVING = registerSound("arachnids.plasma_moving");
+
+    public static Supplier<SoundEvent> SCORPION_POWERUP = registerSound("arachnids.scorpion_powerup");
+
+    public static Supplier<SoundEvent> SCORPION_MOVING = registerSound("arachnids.scorpion_moving");
+
     static Supplier<SoundEvent> registerSound(String soundName) {
         return ArachnidsServices.COMMON_REGISTRY.register(
             BuiltInRegistries.SOUND_EVENT,

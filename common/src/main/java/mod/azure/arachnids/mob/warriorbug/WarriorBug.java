@@ -1,5 +1,8 @@
 package mod.azure.arachnids.mob.warriorbug;
 
+import mod.azure.azurelib.common.hitbox.AzHitboxHolder;
+import mod.azure.azurelib.common.hitbox.AzHitboxSet;
+import mod.azure.azurelib.common.hitbox.AzHitboxes;
 import mod.azure.azurelib.common.util.MoveAnalysis;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -16,6 +19,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 
@@ -28,11 +32,12 @@ import mod.azure.arachnids.ai.util.TargetingSystem;
 import mod.azure.arachnids.ai.util.WallCrawlingMob;
 import mod.azure.arachnids.colony.BugColony;
 import mod.azure.arachnids.colony.ColonyManager;
+import mod.azure.arachnids.mob.ArachnidHitboxes;
 import mod.azure.arachnids.mob.brainbug.BrainBug;
 import mod.azure.arachnids.registry.SoundRegistry;
 import mod.azure.arachnids.util.MobUtils;
 
-public class WarriorBug extends Monster implements WallCrawlingMob {
+public class WarriorBug extends Monster implements WallCrawlingMob, AzHitboxHolder {
 
     private final MobBrainRuntime<WarriorBug> brainRuntime;
 
@@ -151,6 +156,8 @@ public class WarriorBug extends Monster implements WallCrawlingMob {
             if (this.isOnFire() && this.tickCount % 2 == 0) {
                 MobUtils.spawnFireParticles(this, (ServerLevel) this.level());
             }
+        } else {
+            updateAnimations();
         }
 
         moveAnalysis.update();
@@ -329,5 +336,15 @@ public class WarriorBug extends Monster implements WallCrawlingMob {
         this.oldCrawlForward = this.arachnids$getCrawlForward();
         this.oldCrawlUp = this.arachnids$getCrawlUp();
         this.oldCrawlDistFromBlock = this.arachnids$getCrawlDistFromBlock();
+    }
+
+    @Override
+    public AzHitboxSet getHitboxSet() {
+        return ArachnidHitboxes.WARRIOR_WORKER;
+    }
+
+    @Override
+    public @NotNull AABB getBoundingBoxForCulling() {
+        return AzHitboxes.getCullingBox(this, super.getBoundingBoxForCulling());
     }
 }

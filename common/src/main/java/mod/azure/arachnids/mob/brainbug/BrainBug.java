@@ -1,5 +1,8 @@
 package mod.azure.arachnids.mob.brainbug;
 
+import mod.azure.azurelib.common.hitbox.AzHitboxHolder;
+import mod.azure.azurelib.common.hitbox.AzHitboxSet;
+import mod.azure.azurelib.common.hitbox.AzHitboxes;
 import mod.azure.azurelib.common.util.MoveAnalysis;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -11,6 +14,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.NotNull;
 
 import mod.azure.arachnids.CommonMod;
@@ -20,12 +24,13 @@ import mod.azure.arachnids.ai.transport.BrainBugCarrySystem;
 import mod.azure.arachnids.ai.util.NearestHostileTargetSelector;
 import mod.azure.arachnids.ai.util.TargetingSystem;
 import mod.azure.arachnids.colony.ColonyManager;
+import mod.azure.arachnids.mob.ArachnidHitboxes;
 import mod.azure.arachnids.mob.chariotbug.ChariotBug;
 import mod.azure.arachnids.registry.SoundRegistry;
 import mod.azure.arachnids.util.MobUtils;
 import mod.azure.arachnids.util.ModTags;
 
-public class BrainBug extends PathfinderMob {
+public class BrainBug extends PathfinderMob implements AzHitboxHolder {
 
     private final MobBrainRuntime<BrainBug> brainRuntime;
 
@@ -83,6 +88,8 @@ public class BrainBug extends PathfinderMob {
             if (this.isOnFire() && this.tickCount % 2 == 0) {
                 MobUtils.spawnFireParticles(this, (ServerLevel) this.level());
             }
+        } else {
+            updateAnimations();
         }
 
         moveAnalysis.update();
@@ -183,5 +190,15 @@ public class BrainBug extends PathfinderMob {
     @Override
     protected void playStepSound(@NotNull BlockPos pos, @NotNull BlockState blockIn) {
         /* */
+    }
+
+    @Override
+    public AzHitboxSet getHitboxSet() {
+        return ArachnidHitboxes.BRAIN_BUG;
+    }
+
+    @Override
+    public @NotNull AABB getBoundingBoxForCulling() {
+        return AzHitboxes.getCullingBox(this, super.getBoundingBoxForCulling());
     }
 }

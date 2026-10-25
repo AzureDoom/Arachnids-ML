@@ -1,5 +1,6 @@
-v0.3.0
+v0.4.0
 
-- Updated Workers to join Warrior squads as a digging supporter, that will dig to the target if needed.
-- Workers will now dig up blocks and use them to build a dome around Brain bugs if above ground.
-- Adds a basic WIP crawling system for warriors. 
+- Added Plasma Bug, Scorpion Bug, and Tanker Bugs.
+- Added custom hitboxes to all mobs but the Chariot bug.
+- Added a basic IK system to legs and bodies to shift on slopes.
+- Fixed colonies never properly regenerating.

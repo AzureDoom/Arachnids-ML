@@ -2,11 +2,9 @@ package mod.azure.arachnids.colony;
 
 import net.minecraft.nbt.CompoundTag;
 
+import mod.azure.arachnids.CommonMod;
+
 public final class ColonyRegen {
-
-    private static final float FAST_RATE = 0.08F;
-
-    private static final float SLOW_RATE = 0.025F;
 
     private float workerAccum = 0F;
 
@@ -15,6 +13,12 @@ public final class ColonyRegen {
     private float hopperAccum = 0F;
 
     private float chariotAccum = 0F;
+
+    private float tankerAccum = 0F;
+
+    private float plasmaAccum = 0F;
+
+    private float scorpionAccum = 0F;
 
     public RegenResult tick(ColonyState state, boolean workersDead, boolean brainSafe) {
         var rate = computeRate(state, workersDead, brainSafe);
@@ -37,7 +41,24 @@ public final class ColonyRegen {
         var chariots = consume(chariotAccum);
         chariotAccum -= chariots;
 
-        return new RegenResult(workers, warriors, hoppers, chariots);
+        var heavyRate = CommonMod.getConfig().colonyConfigs.colonyHeavyRegenRate;
+
+        if (rate < 0.08F) {
+            heavyRate /= 3F;
+        }
+
+        tankerAccum += heavyRate;
+        plasmaAccum += heavyRate;
+        scorpionAccum += heavyRate;
+
+        var tankers = consume(tankerAccum);
+        tankerAccum -= tankers;
+        var plasmas = consume(plasmaAccum);
+        plasmaAccum -= plasmas;
+        var scorpions = consume(scorpionAccum);
+        scorpionAccum -= scorpions;
+
+        return new RegenResult(workers, warriors, hoppers, chariots, tankers, plasmas, scorpions);
     }
 
     public CompoundTag save() {
@@ -47,6 +68,9 @@ public final class ColonyRegen {
         tag.putFloat("WarriorAccum", warriorAccum);
         tag.putFloat("HopperAccum", hopperAccum);
         tag.putFloat("ChariotAccum", chariotAccum);
+        tag.putFloat("TankerAccum", tankerAccum);
+        tag.putFloat("PlasmaAccum", plasmaAccum);
+        tag.putFloat("ScorpionAccum", scorpionAccum);
 
         return tag;
     }
@@ -56,6 +80,9 @@ public final class ColonyRegen {
         warriorAccum = tag.getFloat("WarriorAccum");
         hopperAccum = tag.getFloat("HopperAccum");
         chariotAccum = tag.getFloat("ChariotAccum");
+        tankerAccum = tag.getFloat("TankerAccum");
+        plasmaAccum = tag.getFloat("PlasmaAccum");
+        scorpionAccum = tag.getFloat("ScorpionAccum");
     }
 
     private float computeRate(ColonyState state, boolean workersDead, boolean brainSafe) {
@@ -64,8 +91,8 @@ public final class ColonyRegen {
         if (workersDead && state != ColonyState.PEACEFUL)
             return 0F;
         if (brainSafe && !workersDead)
-            return FAST_RATE;
-        return SLOW_RATE;
+            return 0.08F;
+        return 0.025F;
     }
 
     private int consume(float accum) {
@@ -76,13 +103,17 @@ public final class ColonyRegen {
         int workers,
         int warriors,
         int hoppers,
-        int chariots
+        int chariots,
+        int tankers,
+        int plasmas,
+        int scorpions
     ) {
 
-        public static final RegenResult NONE = new RegenResult(0, 0, 0, 0);
+        public static final RegenResult NONE = new RegenResult(0, 0, 0, 0, 0, 0, 0);
 
         public boolean isEmpty() {
-            return workers == 0 && warriors == 0 && hoppers == 0 && chariots == 0;
+            return workers == 0 && warriors == 0 && hoppers == 0 && chariots == 0
+                && tankers == 0 && plasmas == 0 && scorpions == 0;
         }
     }
 }

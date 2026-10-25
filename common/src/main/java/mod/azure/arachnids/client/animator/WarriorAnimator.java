@@ -8,6 +8,7 @@ import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.NotNull;
 
 import mod.azure.arachnids.CommonMod;
+import mod.azure.arachnids.client.ik.ArachnidLegRigs;
 import mod.azure.arachnids.mob.warriorbug.WarriorBug;
 import mod.azure.arachnids.util.CommonStrings;
 
@@ -34,5 +35,11 @@ public class WarriorAnimator extends AzEntityAnimator<WarriorBug> {
     @Override
     public @NotNull ResourceLocation getAnimationLocation(WarriorBug warriorBug) {
         return ANIMATIONS;
+    }
+
+    @Override
+    public void setCustomAnimations(WarriorBug entity, float partialTicks) {
+        super.setCustomAnimations(entity, partialTicks);
+        ArachnidLegRigs.WARRIOR_WORKER.apply(this, entity, partialTicks);
     }
 }

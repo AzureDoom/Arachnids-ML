@@ -19,11 +19,6 @@ public class ChariotBugRenderer extends AzEntityRenderer<ChariotBug> {
     public ChariotBugRenderer(EntityRendererProvider.Context context) {
         super(
             AzEntityRendererConfig.<ChariotBug>builder(MODEL, TEXTURE)
-                .setRenderEntry(contextPipeline -> {
-                    contextPipeline.animatable().updateAnimations();
-
-                    return contextPipeline;
-                })
                 .setAnimatorProvider(ChariotAnimator::new)
                 .setDeathMaxRotation(0F)
                 .setShadowRadius(0.7F)

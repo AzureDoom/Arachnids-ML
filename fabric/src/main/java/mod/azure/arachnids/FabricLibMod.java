@@ -16,6 +16,9 @@ import mod.azure.arachnids.colony.ColonyManager;
 import mod.azure.arachnids.mob.brainbug.BrainBug;
 import mod.azure.arachnids.mob.chariotbug.ChariotBug;
 import mod.azure.arachnids.mob.hopperbug.HopperBug;
+import mod.azure.arachnids.mob.plasmabug.PlasmaBug;
+import mod.azure.arachnids.mob.scorpionbug.ScorpionBug;
+import mod.azure.arachnids.mob.tankerbug.TankerBug;
 import mod.azure.arachnids.mob.warriorbug.WarriorBug;
 import mod.azure.arachnids.mob.worker.WorkerBug;
 import mod.azure.arachnids.registry.EntityRegistry;
@@ -48,10 +51,25 @@ public final class FabricLibMod implements ModInitializer {
             EntityRegistry.BRAINBUG.get(),
             BrainBug.createMobAttributes()
         );
+        FabricDefaultAttributeRegistry.register(
+            EntityRegistry.TANKERBUG.get(),
+            TankerBug.createMobAttributes()
+        );
+        FabricDefaultAttributeRegistry.register(
+            EntityRegistry.SCORPIONBUG.get(),
+            ScorpionBug.createMobAttributes()
+        );
+        FabricDefaultAttributeRegistry.register(
+            EntityRegistry.PLASMABUG.get(),
+            PlasmaBug.createMobAttributes()
+        );
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.SPAWN_EGGS).register(entries -> {
             entries.accept(ItemRegistry.WARRIOR_SPAWN_EGG.get());
             entries.accept(ItemRegistry.WORKER_SPAWN_EGG.get());
             entries.accept(ItemRegistry.HOPPER_SPAWN_EGG.get());
+            entries.accept(ItemRegistry.PLASMA_SPAWN_EGG.get());
+            entries.accept(ItemRegistry.SCORPION_SPAWN_EGG.get());
+            entries.accept(ItemRegistry.TANKER_SPAWN_EGG.get());
             entries.accept(ItemRegistry.CHARIOT_SPAWN_EGG.get());
             entries.accept(ItemRegistry.BRAIN_SPAWN_EGG.get());
         });
@@ -88,6 +106,24 @@ public final class FabricLibMod implements ModInitializer {
         );
         SpawnPlacements.register(
             EntityRegistry.HOPPERBUG.get(),
+            SpawnPlacementTypes.ON_GROUND,
+            Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+            (entityType, world, reason, pos, random) -> SpawnUtils.isDesertSpawn(world, pos)
+        );
+        SpawnPlacements.register(
+            EntityRegistry.PLASMABUG.get(),
+            SpawnPlacementTypes.ON_GROUND,
+            Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+            (entityType, world, reason, pos, random) -> SpawnUtils.isDesertSpawn(world, pos)
+        );
+        SpawnPlacements.register(
+            EntityRegistry.SCORPIONBUG.get(),
+            SpawnPlacementTypes.ON_GROUND,
+            Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+            (entityType, world, reason, pos, random) -> SpawnUtils.isDesertSpawn(world, pos)
+        );
+        SpawnPlacements.register(
+            EntityRegistry.TANKERBUG.get(),
             SpawnPlacementTypes.ON_GROUND,
             Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
             (entityType, world, reason, pos, random) -> SpawnUtils.isDesertSpawn(world, pos)

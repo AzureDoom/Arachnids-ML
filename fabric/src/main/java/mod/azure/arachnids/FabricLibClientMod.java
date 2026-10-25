@@ -15,5 +15,10 @@ public class FabricLibClientMod implements ClientModInitializer {
         EntityRendererRegistry.register(EntityRegistry.HOPPERBUG.get(), HopperBugRenderer::new);
         EntityRendererRegistry.register(EntityRegistry.CHARIOTBUG.get(), ChariotBugRenderer::new);
         EntityRendererRegistry.register(EntityRegistry.BRAINBUG.get(), BrainBugRenderer::new);
+        EntityRendererRegistry.register(EntityRegistry.PLASMABUG.get(), PlasmaBugRenderer::new);
+        EntityRendererRegistry.register(EntityRegistry.TANKERBUG.get(), TankerBugRenderer::new);
+        EntityRendererRegistry.register(EntityRegistry.SCORPIONBUG.get(), ScorpionBugRenderer::new);
+        EntityRendererRegistry.register(EntityRegistry.PLASMA_SHELL.get(), PlasmaProjectileRenderer.sized(2.2F));
+        EntityRendererRegistry.register(EntityRegistry.SCORPION_BOLT.get(), PlasmaProjectileRenderer.sized(1.0F));
     }
 }

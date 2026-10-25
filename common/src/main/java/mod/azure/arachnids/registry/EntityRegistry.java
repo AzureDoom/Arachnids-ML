@@ -7,9 +7,14 @@ import net.minecraft.world.entity.MobCategory;
 
 import java.util.function.Supplier;
 
+import mod.azure.arachnids.entity.projectile.PlasmaArtilleryShell;
+import mod.azure.arachnids.entity.projectile.ScorpionPlasmaBolt;
 import mod.azure.arachnids.mob.brainbug.BrainBug;
 import mod.azure.arachnids.mob.chariotbug.ChariotBug;
 import mod.azure.arachnids.mob.hopperbug.HopperBug;
+import mod.azure.arachnids.mob.plasmabug.PlasmaBug;
+import mod.azure.arachnids.mob.scorpionbug.ScorpionBug;
+import mod.azure.arachnids.mob.tankerbug.TankerBug;
 import mod.azure.arachnids.mob.warriorbug.WarriorBug;
 import mod.azure.arachnids.mob.worker.WorkerBug;
 import mod.azure.arachnids.services.ArachnidsServices;
@@ -55,9 +60,67 @@ public class EntityRegistry {
         "brainbug",
         BrainBug::new,
         MobCategory.MONSTER,
-        5.6f,
+        3.6f,
         4.05F
     );
+
+    public static final Supplier<EntityType<PlasmaBug>> PLASMABUG = registerEntity(
+        "plasma",
+        PlasmaBug::new,
+        MobCategory.MONSTER,
+        3.0f,
+        2.6F
+    );
+
+    public static final Supplier<EntityType<ScorpionBug>> SCORPIONBUG = registerEntity(
+        "scorpion",
+        ScorpionBug::new,
+        MobCategory.MONSTER,
+        3.0f,
+        2.4F
+    );
+
+    public static final Supplier<EntityType<TankerBug>> TANKERBUG = registerEntity(
+        "tanker",
+        TankerBug::new,
+        MobCategory.MONSTER,
+        3.5f,
+        3.2F
+    );
+
+    public static final Supplier<EntityType<PlasmaArtilleryShell>> PLASMA_SHELL = registerProjectile(
+        "plasma_shell",
+        PlasmaArtilleryShell::new,
+        0.9F,
+        0.9F,
+        10
+    );
+
+    public static final Supplier<EntityType<ScorpionPlasmaBolt>> SCORPION_BOLT = registerProjectile(
+        "scorpion_bolt",
+        ScorpionPlasmaBolt::new,
+        0.5F,
+        0.5F,
+        8
+    );
+
+    /** Projectiles: MISC category, long tracking range and per-tick updates so arcs look smooth far away. */
+    static <T extends Entity> Supplier<EntityType<T>> registerProjectile(
+        String entityName,
+        EntityType.EntityFactory<T> entity,
+        float width,
+        float height,
+        int trackingRangeChunks
+    ) {
+        return ArachnidsServices.COMMON_REGISTRY.register(
+            BuiltInRegistries.ENTITY_TYPE,
+            entityName,
+            () -> ((SilencedEntityTypeBuilder) EntityType.Builder.of(entity, MobCategory.MISC)
+                .sized(width, height)
+                .clientTrackingRange(trackingRangeChunks)
+                .updateInterval(1)).buildWithoutDataFixerCheck()
+        );
+    }
 
     static <T extends Entity> Supplier<EntityType<T>> registerEntity(
         String entityName,

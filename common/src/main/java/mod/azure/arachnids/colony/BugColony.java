@@ -18,11 +18,16 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.util.*;
 
+import mod.azure.arachnids.CommonMod;
 import mod.azure.arachnids.ai.group.SquadRegistry;
 import mod.azure.arachnids.ai.group.TacticalRole;
 import mod.azure.arachnids.mob.brainbug.BrainBug;
 import mod.azure.arachnids.mob.chariotbug.ChariotBug;
+import mod.azure.arachnids.mob.heavy.HeavyArachnid;
 import mod.azure.arachnids.mob.hopperbug.HopperBug;
+import mod.azure.arachnids.mob.plasmabug.PlasmaBug;
+import mod.azure.arachnids.mob.scorpionbug.ScorpionBug;
+import mod.azure.arachnids.mob.tankerbug.TankerBug;
 import mod.azure.arachnids.mob.warriorbug.WarriorBug;
 import mod.azure.arachnids.mob.worker.WorkerBug;
 
@@ -36,11 +41,7 @@ public final class BugColony {
 
     public static final int MAX_CHARIOTS = 4;
 
-    private static final int REGEN_INTERVAL = 20;
-
-    private static final int DESPAWN_CHECK_INTERVAL = 60;
-
-    private static final int PATROL_UPDATE_INTERVAL = 80;
+    private long colonyTicks = 0;
 
     private final BrainBug brain;
 
@@ -73,6 +74,12 @@ public final class BugColony {
     private final Set<UUID> activeHoppers = new LinkedHashSet<>();
 
     private final Set<UUID> activeChariots = new LinkedHashSet<>();
+
+    private final Set<UUID> activeTankers = new LinkedHashSet<>();
+
+    private final Set<UUID> activePlasmas = new LinkedHashSet<>();
+
+    private final Set<UUID> activeScorpions = new LinkedHashSet<>();
 
     private LivingEntity warriorDirective = null;
 
@@ -133,7 +140,47 @@ public final class BugColony {
                     virtualPop.regenHopper(1);
             }
         }
+
+        var colonyConfig = CommonMod.getConfig().colonyConfigs;
+
+        for (var i = 0; i < Math.min(colonyConfig.colonyInitialTankers, maxTankers()); i++) {
+            var t = spawner.trySpawnTanker(level, bounds, brain, rng);
+            if (t != null)
+                registerTanker(t);
+            else
+                virtualPop.regenTanker(1);
+        }
+        for (var i = 0; i < Math.min(colonyConfig.colonyInitialPlasmaBugs, maxPlasmas()); i++) {
+            var p = spawner.trySpawnPlasma(level, bounds, brain, rng);
+            if (p != null)
+                registerPlasma(p);
+            else
+                virtualPop.regenPlasma(1);
+        }
+        for (var i = 0; i < Math.min(colonyConfig.colonyInitialScorpions, maxScorpions()); i++) {
+            var sc = spawner.trySpawnScorpion(level, bounds, brain, rng);
+            if (sc != null)
+                registerScorpion(sc);
+            else
+                virtualPop.regenScorpion(1);
+        }
         updateBossBar();
+    }
+
+    private static int maxTankers() {
+        return CommonMod.getConfig().colonyConfigs.colonyMaxTankers;
+    }
+
+    private static int maxPlasmas() {
+        return CommonMod.getConfig().colonyConfigs.colonyMaxPlasmaBugs;
+    }
+
+    private static int maxScorpions() {
+        return CommonMod.getConfig().colonyConfigs.colonyMaxScorpions;
+    }
+
+    private static int maxMembers() {
+        return MAX_WORKERS + MAX_WARRIORS + MAX_CHARIOTS + MAX_HOPPERS + maxTankers() + maxPlasmas() + maxScorpions();
     }
 
     public void tick(ServerLevel level) {
@@ -150,7 +197,7 @@ public final class BugColony {
 
         bounds.updateCentre(brain.blockPosition());
 
-        var now = level.getGameTime();
+        colonyTicks++;
 
         threatEval.tick(level, bounds.territoryAABB());
         var newState = threatEval.evaluateState();
@@ -158,17 +205,15 @@ public final class BugColony {
             newState = ColonyState.PANIC;
         state = newState;
 
-        if (now % PATROL_UPDATE_INTERVAL == 0) {
+        if (colonyTicks % 4 == 0) {
             updateWarriorDirectives(level);
         }
 
-        if (now % REGEN_INTERVAL == 0) {
-            tickRegen(level);
-        }
+        tickRegen(level);
 
         tickConstruction(level);
 
-        if (now % DESPAWN_CHECK_INTERVAL == 0) {
+        if (colonyTicks % 3 == 0) {
             despawnFarMembers(level);
         }
 
@@ -200,10 +245,23 @@ public final class BugColony {
         activeChariots.add(bug.getUUID());
     }
 
+    public void registerTanker(TankerBug bug) {
+        activeTankers.add(bug.getUUID());
+    }
+
+    public void registerPlasma(PlasmaBug bug) {
+        activePlasmas.add(bug.getUUID());
+    }
+
+    public void registerScorpion(ScorpionBug bug) {
+        activeScorpions.add(bug.getUUID());
+    }
+
     public boolean isMember(Mob mob) {
         var id = mob.getUUID();
         return activeWorkers.contains(id) || activeWarriors.contains(id)
-            || activeHoppers.contains(id) || activeChariots.contains(id);
+            || activeHoppers.contains(id) || activeChariots.contains(id)
+            || activeTankers.contains(id) || activePlasmas.contains(id) || activeScorpions.contains(id);
     }
 
     public void onMemberHurt(DamageSource source, float amount) {
@@ -220,8 +278,11 @@ public final class BugColony {
             virtualPop.killVirtualWarrior();
         else if (activeHoppers.remove(id))
             virtualPop.killVirtualHopper();
-        else
-            activeChariots.remove(id);
+        else {
+            activeTankers.remove(id);
+            activePlasmas.remove(id);
+            activeScorpions.remove(id);
+        }
     }
 
     public void onExplosion() {
@@ -283,15 +344,27 @@ public final class BugColony {
         return activeChariots.size();
     }
 
+    public int activeTankerCount() {
+        return activeTankers.size();
+    }
+
+    public int activePlasmaCount() {
+        return activePlasmas.size();
+    }
+
+    public int activeScorpionCount() {
+        return activeScorpions.size();
+    }
+
     public boolean hasLivingWorkers() {
         return !activeWorkers.isEmpty() || virtualPop.getVirtualWorkers() > 0;
     }
 
     public boolean isAtActiveCap() {
         int current = activeWorkers.size() + activeWarriors.size()
-            + activeChariots.size() + activeHoppers.size();
-        int max = MAX_WORKERS + MAX_WARRIORS + MAX_CHARIOTS + MAX_HOPPERS;
-        return current >= max;
+            + activeChariots.size() + activeHoppers.size()
+            + activeTankers.size() + activePlasmas.size() + activeScorpions.size();
+        return current >= maxMembers();
     }
 
     public BlockPos patrolCentre() {
@@ -320,6 +393,18 @@ public final class BugColony {
                 }
             }
         }
+
+        directHeavies(level, activeTankers, highest);
+        directHeavies(level, activePlasmas, highest);
+        directHeavies(level, activeScorpions, highest);
+    }
+
+    private static void directHeavies(ServerLevel level, Set<UUID> members, LivingEntity threat) {
+        for (var id : members) {
+            if (level.getEntity(id) instanceof HeavyArachnid heavy) {
+                heavy.receiveColonyDirective(threat);
+            }
+        }
     }
 
     private void tickRegen(ServerLevel level) {
@@ -334,7 +419,7 @@ public final class BugColony {
         var playerNearby = isPlayerNear(level);
 
         var wantChariots = (MAX_CHARIOTS - activeChariots.size()) - virtualPop.getVirtualChariots();
-        for (var i = 0; i < result.workers() && wantChariots > 0 && !isAtActiveCap(); i++, wantChariots--) {
+        for (var i = 0; i < result.chariots() && wantChariots > 0 && !isAtActiveCap(); i++, wantChariots--) {
             if (playerNearby) {
                 var w = spawner.trySpawnChariot(level, bounds, brain, rng);
                 if (w != null)
@@ -374,6 +459,42 @@ public final class BugColony {
                     virtualPop.regenHopper(1);
             }
         }
+
+        tickHeavyRegen(level, result, playerNearby);
+    }
+
+    private void tickHeavyRegen(ServerLevel level, ColonyRegen.RegenResult result, boolean playerNearby) {
+        var wantTankers = maxTankers() - activeTankers.size() - virtualPop.getVirtualTankers();
+        virtualPop.regenTanker(Math.max(0, Math.min(result.tankers(), wantTankers)));
+        var wantPlasmas = maxPlasmas() - activePlasmas.size() - virtualPop.getVirtualPlasmas();
+        virtualPop.regenPlasma(Math.max(0, Math.min(result.plasmas(), wantPlasmas)));
+        var wantScorpions = maxScorpions() - activeScorpions.size() - virtualPop.getVirtualScorpions();
+        virtualPop.regenScorpion(Math.max(0, Math.min(result.scorpions(), wantScorpions)));
+
+        if (!playerNearby || isAtActiveCap())
+            return;
+
+        if (activeTankers.size() < maxTankers() && virtualPop.takeVirtualTanker()) {
+            var t = spawner.trySpawnTanker(level, bounds, brain, rng);
+            if (t != null)
+                registerTanker(t);
+            else
+                virtualPop.regenTanker(1);
+        }
+        if (activePlasmas.size() < maxPlasmas() && virtualPop.takeVirtualPlasma()) {
+            var p = spawner.trySpawnPlasma(level, bounds, brain, rng);
+            if (p != null)
+                registerPlasma(p);
+            else
+                virtualPop.regenPlasma(1);
+        }
+        if (activeScorpions.size() < maxScorpions() && virtualPop.takeVirtualScorpion()) {
+            var sc = spawner.trySpawnScorpion(level, bounds, brain, rng);
+            if (sc != null)
+                registerScorpion(sc);
+            else
+                virtualPop.regenScorpion(1);
+        }
     }
 
     private void despawnFarMembers(ServerLevel level) {
@@ -381,6 +502,37 @@ public final class BugColony {
         despawnSet(level, activeWorkers);
         despawnSet(level, activeWarriors);
         despawnSet(level, activeHoppers);
+
+        virtualPop.regenTanker(despawnHeavySet(level, activeTankers));
+        virtualPop.regenPlasma(despawnHeavySet(level, activePlasmas));
+        virtualPop.regenScorpion(despawnHeavySet(level, activeScorpions));
+    }
+
+    private int despawnHeavySet(ServerLevel level, Set<UUID> members) {
+        if (isPlayerNear(level))
+            return 0;
+
+        List<Entity> discard = new ArrayList<>();
+        var iterator = members.iterator();
+
+        while (iterator.hasNext()) {
+            var entity = level.getEntity(iterator.next());
+
+            if (entity == null || !entity.isAlive()) {
+                iterator.remove();
+                continue;
+            }
+
+            if (bounds.isFarAway(entity)) {
+                discard.add(entity);
+                iterator.remove();
+            }
+        }
+
+        for (var entity : discard)
+            entity.discard();
+
+        return discard.size();
     }
 
     private void despawnSet(ServerLevel level, Set<UUID> members) {
@@ -407,6 +559,9 @@ public final class BugColony {
         pruneSet(level, activeWarriors);
         pruneSet(level, activeHoppers);
         pruneSet(level, activeChariots);
+        pruneSet(level, activeTankers);
+        pruneSet(level, activePlasmas);
+        pruneSet(level, activeScorpions);
     }
 
     private void pruneSet(ServerLevel level, Set<UUID> members) {
@@ -455,11 +610,14 @@ public final class BugColony {
     private void updateBossBar() {
         bossBar.setName(Component.literal("Bug Colony - " + formatState()));
         bossBar.setColor(colorState());
-        var maxMembers = MAX_WORKERS + MAX_WARRIORS + MAX_CHARIOTS + MAX_HOPPERS;
+        var maxMembers = Math.max(1, maxMembers());
         var current = activeChariots.size() + virtualPop.getVirtualChariots()
             + activeWorkers.size() + virtualPop.getVirtualWorkers()
             + activeWarriors.size() + virtualPop.getVirtualWarriors()
-            + activeHoppers.size() + virtualPop.getVirtualHoppers();
+            + activeHoppers.size() + virtualPop.getVirtualHoppers()
+            + activeTankers.size() + virtualPop.getVirtualTankers()
+            + activePlasmas.size() + virtualPop.getVirtualPlasmas()
+            + activeScorpions.size() + virtualPop.getVirtualScorpions();
         bossBar.setProgress(Math.clamp((float) current / maxMembers, 0.0f, 1.0f));
         bossBar.setVisible(!disbandPending);
     }
@@ -515,6 +673,9 @@ public final class BugColony {
         tag.put("ActiveWarriors", saveUuidSet(activeWarriors));
         tag.put("ActiveHoppers", saveUuidSet(activeHoppers));
         tag.put("ActiveChariots", saveUuidSet(activeChariots));
+        tag.put("ActiveTankers", saveUuidSet(activeTankers));
+        tag.put("ActivePlasmas", saveUuidSet(activePlasmas));
+        tag.put("ActiveScorpions", saveUuidSet(activeScorpions));
 
         tag.put("VirtualPopulation", virtualPop.save());
         tag.put("Regen", regen.save());
@@ -546,6 +707,9 @@ public final class BugColony {
         loadUuidSet(tag, "ActiveWarriors", colony.activeWarriors);
         loadUuidSet(tag, "ActiveHoppers", colony.activeHoppers);
         loadUuidSet(tag, "ActiveChariots", colony.activeChariots);
+        loadUuidSet(tag, "ActiveTankers", colony.activeTankers);
+        loadUuidSet(tag, "ActivePlasmas", colony.activePlasmas);
+        loadUuidSet(tag, "ActiveScorpions", colony.activeScorpions);
 
         if (tag.contains("VirtualPopulation", Tag.TAG_COMPOUND))
             colony.virtualPop.load(tag.getCompound("VirtualPopulation"));

@@ -14,8 +14,8 @@ public class ItemRegistry {
         "warrior_spawn_egg",
         ArachnidsServices.COMMON_REGISTRY.makeSpawnEggFor(
             EntityRegistry.WARRIORBUG,
-            0xa6380a,
-            0xc15224,
+            0xFFFFFF,
+            0xFFFFFF,
             new Item.Properties()
         )
     );
@@ -24,8 +24,8 @@ public class ItemRegistry {
         "worker_spawn_egg",
         ArachnidsServices.COMMON_REGISTRY.makeSpawnEggFor(
             EntityRegistry.WORKERBUG,
-            0x3b2c80,
-            0x55469b,
+            0xFFFFFF,
+            0xFFFFFF,
             new Item.Properties()
         )
     );
@@ -34,8 +34,8 @@ public class ItemRegistry {
         "hopper_spawn_egg",
         ArachnidsServices.COMMON_REGISTRY.makeSpawnEggFor(
             EntityRegistry.HOPPERBUG,
-            0x214c0e,
-            0x6f9e5a,
+            0xFFFFFF,
+            0xFFFFFF,
             new Item.Properties()
         )
     );
@@ -44,8 +44,8 @@ public class ItemRegistry {
         "chariot_spawn_egg",
         ArachnidsServices.COMMON_REGISTRY.makeSpawnEggFor(
             EntityRegistry.CHARIOTBUG,
-            0x5a001e,
-            0x770016,
+            0xFFFFFF,
+            0xFFFFFF,
             new Item.Properties()
         )
     );
@@ -54,8 +54,38 @@ public class ItemRegistry {
         "brainbug_spawn_egg",
         ArachnidsServices.COMMON_REGISTRY.makeSpawnEggFor(
             EntityRegistry.BRAINBUG,
-            0x634e33,
-            0xf8dec1,
+            0xFFFFFF,
+            0xFFFFFF,
+            new Item.Properties()
+        )
+    );
+
+    public static final Supplier<SpawnEggItem> PLASMA_SPAWN_EGG = registerItem(
+        "plasma_spawn_egg",
+        ArachnidsServices.COMMON_REGISTRY.makeSpawnEggFor(
+            EntityRegistry.PLASMABUG,
+            0xFFFFFF,
+            0xFFFFFF,
+            new Item.Properties()
+        )
+    );
+
+    public static final Supplier<SpawnEggItem> SCORPION_SPAWN_EGG = registerItem(
+        "scorpion_spawn_egg",
+        ArachnidsServices.COMMON_REGISTRY.makeSpawnEggFor(
+            EntityRegistry.SCORPIONBUG,
+            0xFFFFFF,
+            0xFFFFFF,
+            new Item.Properties()
+        )
+    );
+
+    public static final Supplier<SpawnEggItem> TANKER_SPAWN_EGG = registerItem(
+        "tanker_spawn_egg",
+        ArachnidsServices.COMMON_REGISTRY.makeSpawnEggFor(
+            EntityRegistry.TANKERBUG,
+            0xFFFFFF,
+            0xFFFFFF,
             new Item.Properties()
         )
     );

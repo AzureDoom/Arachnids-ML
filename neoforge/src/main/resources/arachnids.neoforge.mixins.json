@@ -8,5 +8,8 @@
   },
   "mixins": [
     "MixinEntityTypeBuilder_SilenceDataFixerError"
+  ],
+  "client": [
+    "client.MixinCamera_ScreenShake"
   ]
 }

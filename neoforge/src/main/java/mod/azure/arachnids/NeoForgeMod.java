@@ -34,6 +34,9 @@ import mod.azure.arachnids.colony.ColonyManager;
 import mod.azure.arachnids.mob.brainbug.BrainBug;
 import mod.azure.arachnids.mob.chariotbug.ChariotBug;
 import mod.azure.arachnids.mob.hopperbug.HopperBug;
+import mod.azure.arachnids.mob.plasmabug.PlasmaBug;
+import mod.azure.arachnids.mob.scorpionbug.ScorpionBug;
+import mod.azure.arachnids.mob.tankerbug.TankerBug;
 import mod.azure.arachnids.mob.warriorbug.WarriorBug;
 import mod.azure.arachnids.mob.worker.WorkerBug;
 import mod.azure.arachnids.registry.EntityRegistry;
@@ -82,6 +85,9 @@ public final class NeoForgeMod {
         event.put(EntityRegistry.HOPPERBUG.get(), HopperBug.createMobAttributes().build());
         event.put(EntityRegistry.CHARIOTBUG.get(), ChariotBug.createMobAttributes().build());
         event.put(EntityRegistry.BRAINBUG.get(), BrainBug.createMobAttributes().build());
+        event.put(EntityRegistry.TANKERBUG.get(), TankerBug.createMobAttributes().build());
+        event.put(EntityRegistry.SCORPIONBUG.get(), ScorpionBug.createMobAttributes().build());
+        event.put(EntityRegistry.PLASMABUG.get(), PlasmaBug.createMobAttributes().build());
     }
 
     public void addCreativeTabs(final BuildCreativeModeTabContentsEvent event) {
@@ -89,6 +95,9 @@ public final class NeoForgeMod {
             event.accept(ItemRegistry.WARRIOR_SPAWN_EGG.get());
             event.accept(ItemRegistry.WORKER_SPAWN_EGG.get());
             event.accept(ItemRegistry.HOPPER_SPAWN_EGG.get());
+            event.accept(ItemRegistry.PLASMA_SPAWN_EGG.get());
+            event.accept(ItemRegistry.SCORPION_SPAWN_EGG.get());
+            event.accept(ItemRegistry.TANKER_SPAWN_EGG.get());
             event.accept(ItemRegistry.CHARIOT_SPAWN_EGG.get());
             event.accept(ItemRegistry.BRAIN_SPAWN_EGG.get());
         }
@@ -118,6 +127,27 @@ public final class NeoForgeMod {
         );
         event.register(
             EntityRegistry.BRAINBUG.get(),
+            SpawnPlacementTypes.ON_GROUND,
+            Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+            ((entityType, world, reason, pos, random) -> SpawnUtils.isDesertSpawn(world, pos)),
+            RegisterSpawnPlacementsEvent.Operation.AND
+        );
+        event.register(
+            EntityRegistry.PLASMABUG.get(),
+            SpawnPlacementTypes.ON_GROUND,
+            Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+            ((entityType, world, reason, pos, random) -> SpawnUtils.isDesertSpawn(world, pos)),
+            RegisterSpawnPlacementsEvent.Operation.AND
+        );
+        event.register(
+            EntityRegistry.SCORPIONBUG.get(),
+            SpawnPlacementTypes.ON_GROUND,
+            Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+            ((entityType, world, reason, pos, random) -> SpawnUtils.isDesertSpawn(world, pos)),
+            RegisterSpawnPlacementsEvent.Operation.AND
+        );
+        event.register(
+            EntityRegistry.TANKERBUG.get(),
             SpawnPlacementTypes.ON_GROUND,
             Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
             ((entityType, world, reason, pos, random) -> SpawnUtils.isDesertSpawn(world, pos)),

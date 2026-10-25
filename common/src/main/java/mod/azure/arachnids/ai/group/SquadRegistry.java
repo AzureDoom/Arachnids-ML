@@ -138,6 +138,34 @@ public final class SquadRegistry {
         }
     }
 
+    /**
+     * Moves a threat to the front of the squad's target list for the squad this mob belongs to, so squad members (which
+     * follow the squad's primary target) turn on it. Used by bugs that rely on others for protection.
+     *
+     * @return true if the mob was in a squad
+     */
+    public boolean prioritizeThreat(Mob member, LivingEntity threat) {
+        var squadId = mobToSquad.get(member.getUUID());
+
+        if (squadId == null) {
+            return false;
+        }
+
+        var board = squadToBoard.get(squadId);
+
+        if (board == null) {
+            return false;
+        }
+
+        if (board.targetPriority == null) {
+            board.targetPriority = new ArrayList<>();
+        }
+
+        board.targetPriority.remove(threat);
+        board.targetPriority.addFirst(threat);
+        return true;
+    }
+
     public int squadSizeFor(Mob mob) {
         var squadId = mobToSquad.get(mob.getUUID());
         if (squadId == null)

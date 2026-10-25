@@ -5,6 +5,9 @@
     "arachnids:worker",
     "arachnids:hopper",
     "arachnids:chariot",
-    "arachnids:brainbug"
+    "arachnids:brainbug",
+    "arachnids:tanker",
+    "arachnids:plasma",
+    "arachnids:scorpion"
   ]
 }

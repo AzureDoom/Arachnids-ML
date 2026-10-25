@@ -77,6 +77,8 @@ public class ChariotBug extends PathfinderMob {
             if (this.isOnFire() && this.tickCount % 2 == 0) {
                 MobUtils.spawnFireParticles(this, (ServerLevel) this.level());
             }
+        } else {
+            updateAnimations();
         }
 
         moveAnalysis.update();

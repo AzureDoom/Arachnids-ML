@@ -1465,12 +1465,12 @@
 				},
 				"rSmallFinger1": {
 					"rotation": {
-						"vector": ["math.sin(query.anim_time*180)*20", "NaN-math.sin(query.anim_time*180)*10", 0]
+						"vector": ["math.sin(query.anim_time*180)*20", "-math.sin(query.anim_time*180)*10", 0]
 					}
 				},
 				"rSmallFinger2": {
 					"rotation": {
-						"vector": ["math.sin(query.anim_time*180)*10", "NaN-math.sin(query.anim_time*180)*5", 0]
+						"vector": ["math.sin(query.anim_time*180)*10", "-math.sin(query.anim_time*180)*5", 0]
 					}
 				},
 				"antennaMain": {

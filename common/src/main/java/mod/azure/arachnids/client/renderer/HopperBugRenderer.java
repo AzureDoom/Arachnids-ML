@@ -19,11 +19,6 @@ public class HopperBugRenderer extends AzEntityRenderer<HopperBug> {
     public HopperBugRenderer(EntityRendererProvider.Context context) {
         super(
             AzEntityRendererConfig.<HopperBug>builder(MODEL, TEXTURE)
-                .setRenderEntry(contextPipeline -> {
-                    contextPipeline.animatable().updateAnimations();
-
-                    return contextPipeline;
-                })
                 .setAnimatorProvider(HopperAnimator::new)
                 .setDeathMaxRotation(0F)
                 .setShadowRadius(1.5F)
