@@ -285,5 +285,53 @@
 				"name": "arachnids:tanker_stomp"
 			}
 		]
+	},
+	"arachnids.morita_mk1_fire": {
+		"subtitle": "subtitles.arachnids.morita_fire",
+		"sounds": [
+			{
+				"name": "arachnids:mar1fire"
+			}
+		]
+	},
+	"arachnids.morita_mk2_fire": {
+		"subtitle": "subtitles.arachnids.morita_fire",
+		"sounds": [
+			{
+				"name": "arachnids:mar2fire"
+			}
+		]
+	},
+	"arachnids.clip_reload": {
+		"subtitle": "subtitles.arachnids.clip_reload",
+		"sounds": [
+			{
+				"name": "arachnids:clipreload"
+			}
+		]
+	},
+	"arachnids.flare_fire": {
+		"subtitle": "subtitles.arachnids.flare_fire",
+		"sounds": [
+			{
+				"name": "arachnids:flare_gun"
+			}
+		]
+	},
+	"arachnids.m55_fire": {
+		"subtitle": "subtitles.arachnids.m55_fire",
+		"sounds": [
+			{
+				"name": "arachnids:m55fire"
+			}
+		]
+	},
+	"arachnids.m55_reload": {
+		"subtitle": "subtitles.arachnids.m55_reload",
+		"sounds": [
+			{
+				"name": "arachnids:m55reload"
+			}
+		]
 	}
 }

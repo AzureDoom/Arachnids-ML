@@ -1,12 +1,17 @@
 package mod.azure.arachnids.platform;
 
+import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.SpawnEggItem;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.common.DeferredSpawnEggItem;
 
 import java.util.function.Supplier;
@@ -31,11 +36,28 @@ public class NeoForgeCommonRegistry implements CommonRegistry {
                 registryName,
                 (Supplier<SoundEvent>) supplier
             );
+        } else if (registry == BuiltInRegistries.BLOCK) {
+            return (Supplier<T>) NeoForgeMod.blockDeferredRegister.register(registryName, (Supplier<Block>) supplier);
+        } else if (registry == BuiltInRegistries.DATA_COMPONENT_TYPE) {
+            return (Supplier<T>) NeoForgeMod.dataComponentDeferredRegister.register(
+                registryName,
+                (Supplier<DataComponentType<?>>) supplier
+            );
+        } else if (registry == BuiltInRegistries.RECIPE_SERIALIZER) {
+            return (Supplier<T>) NeoForgeMod.recipeSerializerDeferredRegister.register(
+                registryName,
+                (Supplier<RecipeSerializer<?>>) supplier
+            );
         }
 
         throw new IllegalArgumentException(
             "Received registration attempt for an unhandled registry. Registry: " + registry
         );
+    }
+
+    @Override
+    public Holder<ArmorMaterial> registerArmorMaterial(String name, Supplier<ArmorMaterial> material) {
+        return NeoForgeMod.armorMaterialDeferredRegister.register(name, material);
     }
 
     @Override

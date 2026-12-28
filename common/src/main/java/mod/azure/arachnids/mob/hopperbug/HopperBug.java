@@ -7,6 +7,7 @@ import mod.azure.azurelib.common.util.MoveAnalysis;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -21,7 +22,9 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 
 import mod.azure.arachnids.CommonMod;
+import mod.azure.arachnids.ai.core.BehaviorNode;
 import mod.azure.arachnids.ai.core.MobBrainRuntime;
+import mod.azure.arachnids.ai.flight.FlightController;
 import mod.azure.arachnids.ai.group.SquadRegistry;
 import mod.azure.arachnids.ai.util.NearestHostileTargetSelector;
 import mod.azure.arachnids.ai.util.TargetingSystem;
@@ -48,6 +51,20 @@ public class HopperBug extends Monster implements AzHitboxHolder {
 
     private int carryTicks;
 
+    private static final float TILT_SMOOTHING = 0.3F;
+
+    private static final float DIVE_POSE_PITCH = -20.0F;
+
+    private final FlightController flight = new FlightController();
+
+    private float flightPitch;
+
+    private float oldFlightPitch;
+
+    private float flightRoll;
+
+    private float oldFlightRoll;
+
     public HopperBug(EntityType<? extends Monster> entityType, Level level) {
         super(entityType, level);
         this.brainRuntime = new MobBrainRuntime<>(
@@ -56,10 +73,26 @@ public class HopperBug extends Monster implements AzHitboxHolder {
                 new NearestHostileTargetSelector<>(64.0D),
                 10
             ),
-            HopperBugTree.create()
+            createBehavior()
         );
         this.animationDispatcher = new HopperBugAnimationDispatcher(this);
         this.moveAnalysis = new MoveAnalysis(this);
+    }
+
+    protected BehaviorNode<HopperBug> createBehavior() {
+        return HopperBugTree.create();
+    }
+
+    public FlightController getFlight() {
+        return flight;
+    }
+
+    public float getFlightPitch(float partialTick) {
+        return Mth.lerp(partialTick, oldFlightPitch, flightPitch);
+    }
+
+    public float getFlightRoll(float partialTick) {
+        return Mth.lerp(partialTick, oldFlightRoll, flightRoll);
     }
 
     @Override
@@ -106,6 +139,7 @@ public class HopperBug extends Monster implements AzHitboxHolder {
                 MobUtils.spawnFireParticles(this, (ServerLevel) this.level());
             }
         } else {
+            updateFlightTilt();
             updateAnimations();
         }
 
@@ -212,10 +246,33 @@ public class HopperBug extends Monster implements AzHitboxHolder {
         target.hurtMarked = true;
     }
 
+    private void updateFlightTilt() {
+        oldFlightPitch = flightPitch;
+        oldFlightRoll = flightRoll;
+
+        var x = this.getX() - this.xo;
+        var y = this.getY() - this.yo;
+        var z = this.getZ() - this.zo;
+        var horizontal = Math.sqrt(x * x + z * z);
+        var wantedPitch = 0.0F;
+        var wantedRoll = 0.0F;
+
+        if (!this.onGround() && !this.isDeadOrDying() && horizontal + Math.abs(y) > 0.06D) {
+            wantedPitch = Mth.clamp(
+                (float) (Mth.atan2(y, Math.max(horizontal, 0.12D)) * Mth.RAD_TO_DEG),
+                -65.0F,
+                40.0F
+            );
+            wantedRoll = Mth.clamp(Mth.wrapDegrees(this.getYRot() - this.yRotO) * 4.5F, -40.0F, 40.0F);
+        }
+
+        flightPitch += (wantedPitch - flightPitch) * TILT_SMOOTHING;
+        flightRoll += (wantedRoll - flightRoll) * TILT_SMOOTHING;
+    }
+
     public void updateAnimations() {
         var isMovingHorizontally = moveAnalysis.isMovingHorizontally();
         var isMovingOnGround = isMovingHorizontally && onGround();
-        var isMovingInAir = isMovingHorizontally && !onGround();
 
         if (this.isDeadOrDying() || this.getHealth() <= 0) {
             animationDispatcher.clientDeath();
@@ -231,8 +288,12 @@ public class HopperBug extends Monster implements AzHitboxHolder {
             return;
         }
 
-        if (isMovingInAir) {
-            animationDispatcher.clientFly();
+        if (!onGround()) {
+            if (flightPitch < DIVE_POSE_PITCH) {
+                animationDispatcher.clientDive();
+            } else {
+                animationDispatcher.clientFly();
+            }
             return;
         }
 

@@ -3,12 +3,13 @@ package mod.azure.arachnids.mob.chariotbug;
 import net.minecraft.world.entity.LivingEntity;
 
 import mod.azure.arachnids.ai.actions.*;
+import mod.azure.arachnids.ai.actions.colony.AttendBrainAction;
 import mod.azure.arachnids.ai.actions.colony.ColonyStayInsideAction;
-import mod.azure.arachnids.ai.core.ActionStatus;
 import mod.azure.arachnids.ai.core.AiKeys;
 import mod.azure.arachnids.ai.core.BehaviorNode;
 import mod.azure.arachnids.ai.core.BehaviorResult;
 import mod.azure.arachnids.ai.transport.BrainBugCarrySystem;
+import mod.azure.arachnids.colony.ColonyManager;
 
 public class ChariotBugTree {
 
@@ -25,7 +26,7 @@ public class ChariotBugTree {
         var stayInside = new ColonyStayInsideAction<ChariotBug>(90);
 
         var seek = new SeekBrainBugAction(
-            0.14D,
+            0.17D,
             30
         );
 
@@ -45,6 +46,8 @@ public class ChariotBugTree {
             180
         );
 
+        var attend = new AttendBrainAction(0.1D, 20);
+
         var idle = new IdleAction<ChariotBug>(40, 120, 1);
 
         return (mob, blackboard, cooldowns) -> {
@@ -53,7 +56,12 @@ public class ChariotBugTree {
                 return BehaviorResult.run(fleeExplosive, 120);
             }
 
-            if (stayInside.tick(mob, blackboard, cooldowns) == ActionStatus.RUNNING) {
+            var colony = ColonyManager.get().colonyOf(mob);
+
+            if (
+                colony != null && !colony.isDisbanded()
+                    && !colony.getBounds().isInsideTerritory(mob.blockPosition())
+            ) {
                 return BehaviorResult.run(stayInside, 90);
             }
 
@@ -69,8 +77,12 @@ public class ChariotBugTree {
                 return BehaviorResult.run(carry, 40);
             }
 
-            if (BrainBugCarrySystem.get().wantsCarriersExist()) {
-                return BehaviorResult.run(seek, 30);
+            if (
+                colony != null && !colony.isDisbanded()
+                    && colony.getHive().isAtHome(colony.getBrain().blockPosition())
+                    && !BrainBugCarrySystem.get().needsCarriers(colony.getBrain())
+            ) {
+                return BehaviorResult.run(attend, 20);
             }
 
             return BehaviorResult.run(seek, 30);

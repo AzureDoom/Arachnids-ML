@@ -9,6 +9,7 @@ import mod.azure.arachnids.ai.core.Blackboard;
 import mod.azure.arachnids.ai.core.Cooldowns;
 import mod.azure.arachnids.ai.transport.BrainBugCarrySystem;
 import mod.azure.arachnids.ai.util.MovementUtils;
+import mod.azure.arachnids.colony.hive.HiveTravel;
 import mod.azure.arachnids.mob.brainbug.BrainBug;
 import mod.azure.arachnids.mob.chariotbug.ChariotBug;
 
@@ -20,6 +21,10 @@ public final class CarryBrainBugAction implements Action<ChariotBug> {
 
     private static final double THREAT_SENSE_RADIUS = 24.0D;
 
+    private static final int MAX_WAIT_TICKS = 600;
+
+    private static final double MAX_CARRY_DISTANCE_SQR = 36.0D;
+
     private final SeekBrainBugAction seekAction;
 
     private final int priority;
@@ -27,6 +32,8 @@ public final class CarryBrainBugAction implements Action<ChariotBug> {
     private final int[] steerBias = { 0 };
 
     private int slotIndex = 0;
+
+    private int waitTicks = 0;
 
     private BrainBug brain;
 
@@ -38,6 +45,7 @@ public final class CarryBrainBugAction implements Action<ChariotBug> {
     @Override
     public void start(ChariotBug mob, Blackboard blackboard, Cooldowns cooldowns) {
         brain = seekAction.getTarget();
+        waitTicks = 0;
 
         if (brain == null || !brain.isAlive())
             return;
@@ -62,10 +70,21 @@ public final class CarryBrainBugAction implements Action<ChariotBug> {
             return ActionStatus.FAILURE;
         }
 
+        if (mob.distanceToSqr(brain) > MAX_CARRY_DISTANCE_SQR) {
+            BrainBugCarrySystem.get().unregister(mob);
+            return ActionStatus.FAILURE;
+        }
+
         if (BrainBugCarrySystem.get().canMoveCarried(brain)) {
-            var pushDir = computeFleeDirection(mob);
+            waitTicks = 0;
+            var pushDir = computePushDirection(mob);
             if (pushDir != null) {
                 BrainBugCarrySystem.get().pushCarried(mob, pushDir);
+
+                if (!BrainBugCarrySystem.get().isUnderAttack(brain)) {
+                    moveToward(mob, computeFormationSlot().add(pushDir), FORMATION_SPEED);
+                    return ActionStatus.RUNNING;
+                }
 
                 mob.setDeltaMovement(
                     pushDir.x * FORMATION_SPEED,
@@ -75,6 +94,8 @@ public final class CarryBrainBugAction implements Action<ChariotBug> {
                 mob.hasImpulse = true;
                 faceDirection(mob, pushDir);
             }
+        } else if (BrainBugCarrySystem.get().needsCarriers(brain) && ++waitTicks < MAX_WAIT_TICKS) {
+            moveToward(mob, computeFormationSlot(), FORMATION_SPEED * 0.5D);
         } else {
             BrainBugCarrySystem.get().unregister(mob);
             mob.setDeltaMovement(0.0D, mob.getDeltaMovement().y, 0.0D);
@@ -127,6 +148,12 @@ public final class CarryBrainBugAction implements Action<ChariotBug> {
             );
             return;
         }
+
+        if (BrainBugCarrySystem.get().isRelocating(brain)) {
+            HiveTravel.steer(mob, target, speed);
+            return;
+        }
+
         var desired = delta.normalize().scale(speed);
         var safe = MovementUtils.findSafeMovement(mob, desired, steerBias);
         if (!safe.equals(Vec3.ZERO)) {
@@ -134,6 +161,16 @@ public final class CarryBrainBugAction implements Action<ChariotBug> {
             mob.hasImpulse = true;
             faceDirection(mob, safe);
         }
+    }
+
+    private Vec3 computePushDirection(ChariotBug mob) {
+        var carrySystem = BrainBugCarrySystem.get();
+
+        if (carrySystem.isUnderAttack(brain) || !carrySystem.isRelocating(brain)) {
+            return computeFleeDirection(mob);
+        }
+
+        return carrySystem.relocationDirection(brain);
     }
 
     private Vec3 computeFleeDirection(ChariotBug mob) {

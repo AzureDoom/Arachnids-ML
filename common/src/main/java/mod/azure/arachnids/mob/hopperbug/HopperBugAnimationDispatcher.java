@@ -31,6 +31,12 @@ public class HopperBugAnimationDispatcher {
         AzPlayBehaviors.LOOP
     );
 
+    private final AzCommand diveCommand = AzCommand.create(
+        CommonStrings.BASE_CONTROLLER,
+        CommonStrings.DIVE_ANIMATION_NAME,
+        AzPlayBehaviors.LOOP
+    );
+
     private final AzCommand normalAttackCommand = AzCommand.create(
         CommonStrings.ATTACK_CONTROLLER,
         CommonStrings.NORMAL_ATTACK_ANIMATION_NAME,
@@ -65,6 +71,10 @@ public class HopperBugAnimationDispatcher {
 
     public void clientFly() {
         flyCommand.sendForEntity(hopperBug);
+    }
+
+    public void clientDive() {
+        diveCommand.sendForEntity(hopperBug);
     }
 
     public void clientRun() {

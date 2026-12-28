@@ -58,7 +58,7 @@ public class BrainBugTree {
             var target = blackboard.get(AiKeys.TARGET, LivingEntity.class);
             var underAttack = BrainBugCarrySystem.get().isUnderAttack(mob);
 
-            if (underAttack && BrainBugCarrySystem.get().hasOpenSlot(mob)) {
+            if (BrainBugCarrySystem.get().needsCarriers(mob) && BrainBugCarrySystem.get().hasOpenSlot(mob)) {
                 BrainBugCarrySystem.get().signalWantsCarriers(mob);
             } else {
                 BrainBugCarrySystem.get().clearWantsCarriers(mob);

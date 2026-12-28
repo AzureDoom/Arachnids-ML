@@ -1,8 +1,10 @@
 package mod.azure.arachnids.colony;
 
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.Level;
 
 import java.util.*;
 
@@ -21,7 +23,7 @@ public final class ColonyManager {
 
     private static final int TICK_INTERVAL = 20;
 
-    private long lastTick = -1;
+    private final Map<ResourceKey<Level>, Long> lastTicks = new HashMap<>();
 
     private ColonyManager() {}
 
@@ -80,16 +82,17 @@ public final class ColonyManager {
 
     public void tick(ServerLevel level) {
         var now = level.getGameTime();
-        if (now - lastTick < TICK_INTERVAL)
+        var last = lastTicks.get(level.dimension());
+        if (last != null && now >= last && now - last < TICK_INTERVAL)
             return;
-        lastTick = now;
+        lastTicks.put(level.dimension(), now);
 
         Iterator<BugColony> it = colonies.values().iterator();
         while (it.hasNext()) {
             var colony = it.next();
             if (colony.isDisbanded()) {
                 it.remove();
-            } else {
+            } else if (colony.getBrain().level() == level) {
                 colony.tick(level);
             }
         }

@@ -27,6 +27,8 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.function.Predicate;
 
+import mod.azure.arachnids.ai.crawl.SurfaceCrawl;
+
 public final class LegIkRig<T extends LivingEntity> {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("ArachnidsLegIk");
@@ -160,7 +162,26 @@ public final class LegIkRig<T extends LivingEntity> {
         var scaleXZ = renderScaleWidth * entity.getScale();
         var scaleY = renderScaleHeight * entity.getScale();
 
-        pose.root.identity().scale(scaleXZ, scaleY, scaleXZ).rotateY((float) Math.toRadians(180F - yaw));
+        var crawl = SurfaceCrawl.of(entity);
+        pose.tilted = crawl != null && crawl.orientation().isActive(crawl.isClinging());
+
+        if (pose.tilted) {
+            var half = (float) crawl.getCrawlHalf();
+            crawl.orientation().interpolate(partialTick, pose.surface);
+            pose.root.translation(0, half, 0)
+                .rotate(pose.surface)
+                .translate(0, -half, 0)
+                .scale(scaleXZ, scaleY, scaleXZ)
+                .rotateY((float) Math.PI);
+        } else {
+            pose.surface.identity();
+            pose.root.identity().scale(scaleXZ, scaleY, scaleXZ).rotateY((float) Math.toRadians(180F - yaw));
+        }
+
+        pose.surface.transform(pose.normal.set(0, 1, 0));
+        pose.surface.transform(pose.across.set(1, 0, 0));
+        pose.surface.transform(pose.along.set(0, 0, 1));
+        pose.root.getTranslation(pose.origin);
 
         pose.bodyReach = 0;
 
@@ -179,12 +200,12 @@ public final class LegIkRig<T extends LivingEntity> {
             computeTip(pose, leg, leg.animTip);
 
             pose.root.transformPosition(leg.animTip, pose.tmpA);
-            var wx = ex + pose.tmpA.x;
-            var wz = ez + pose.tmpA.z;
+            var height = pose.tmpB.set(pose.tmpA).sub(pose.origin).dot(pose.normal);
+            pose.tmpA.fma(-height, pose.normal);
 
-            probe(entity, leg, wx, ey, wz, scaleXZ);
+            probe(entity, pose, leg, ex + pose.tmpA.x, ey + pose.tmpA.y, ez + pose.tmpA.z, scaleXZ);
 
-            var targetDy = leg.probeHit ? Mth.clamp((float) (leg.probeY - ey), -leg.drop, leg.rise) : -leg.drop;
+            var targetDy = leg.probeHit ? Mth.clamp((float) leg.probeHeight, -leg.drop, leg.rise) : -leg.drop;
 
             if (!pose.primed) {
                 leg.offset = targetDy;
@@ -208,7 +229,7 @@ public final class LegIkRig<T extends LivingEntity> {
     private void updateAirTicks(T entity, Pose pose) {
         if (pose.lastAirTick != entity.tickCount) {
             pose.lastAirTick = entity.tickCount;
-            pose.airTicks = entity.onGround() ? 0 : pose.airTicks + 1;
+            pose.airTicks = entity.onGround() || pose.tilted ? 0 : pose.airTicks + 1;
         }
     }
 
@@ -235,44 +256,59 @@ public final class LegIkRig<T extends LivingEntity> {
         }
     }
 
-    private void probe(T entity, LegState leg, double wx, double ey, double wz, float scaleXZ) {
+    private void probe(T entity, Pose pose, LegState leg, double wx, double wy, double wz, float scaleXZ) {
         var dx = wx - leg.probeX;
+        var dy = wy - leg.probeY;
         var dz = wz - leg.probeZ;
 
-        if (leg.probeTick == entity.tickCount && dx * dx + dz * dz < 0.04 && Math.abs(ey - leg.probeBaseY) < 0.05) {
+        if (
+            leg.probeTick == entity.tickCount && dx * dx + dz * dz < 0.04
+                && (pose.tilted ? dy * dy < 0.04 : Math.abs(dy) < 0.05)
+        ) {
             return;
         }
 
         leg.probeTick = entity.tickCount;
         leg.probeX = wx;
+        leg.probeY = wy;
         leg.probeZ = wz;
-        leg.probeBaseY = ey;
 
-        var top = ey + leg.rise + 0.05;
-        var bottom = ey - leg.drop - 0.05;
+        var normal = pose.normal;
+        var top = leg.rise + 0.05;
+        var bottom = -leg.drop - 0.05;
         leg.probeHit = false;
-        leg.probeY = ey - leg.drop;
+        leg.probeHeight = -leg.drop;
 
         var radius = footRadius * scaleXZ;
         var samples = radius > 0 ? FOOTPRINT.length : 1;
 
         for (int i = 0; i < samples; i++) {
-            var px = wx + FOOTPRINT[i][0] * radius;
-            var pz = wz + FOOTPRINT[i][1] * radius;
+            var across = FOOTPRINT[i][0] * radius;
+            var along = FOOTPRINT[i][1] * radius;
+            var px = wx + pose.across.x * across + pose.along.x * along;
+            var py = wy + pose.across.y * across + pose.along.y * along;
+            var pz = wz + pose.across.z * across + pose.along.z * along;
             var hit = entity.level()
                 .clip(
                     new ClipContext(
-                        new Vec3(px, top, pz),
-                        new Vec3(px, bottom, pz),
+                        new Vec3(px + normal.x * top, py + normal.y * top, pz + normal.z * top),
+                        new Vec3(px + normal.x * bottom, py + normal.y * bottom, pz + normal.z * bottom),
                         ClipContext.Block.COLLIDER,
                         ClipContext.Fluid.NONE,
                         entity
                     )
                 );
 
-            if (hit.getType() == HitResult.Type.BLOCK && (!leg.probeHit || hit.getLocation().y > leg.probeY)) {
+            if (hit.getType() != HitResult.Type.BLOCK) {
+                continue;
+            }
+
+            var point = hit.getLocation();
+            var height = (point.x - px) * normal.x + (point.y - py) * normal.y + (point.z - pz) * normal.z;
+
+            if (!leg.probeHit || height > leg.probeHeight) {
                 leg.probeHit = true;
-                leg.probeY = hit.getLocation().y;
+                leg.probeHeight = height;
             }
         }
     }
@@ -521,7 +557,7 @@ public final class LegIkRig<T extends LivingEntity> {
 
         int probeTick = Integer.MIN_VALUE;
 
-        double probeX, probeZ, probeBaseY, probeY;
+        double probeX, probeY, probeZ, probeHeight;
 
         boolean probeHit;
 
@@ -555,6 +591,13 @@ public final class LegIkRig<T extends LivingEntity> {
         float lastTime = -1;
 
         boolean primed;
+
+        boolean tilted;
+
+        final Quaternionf surface = new Quaternionf();
+
+        final Vector3f normal = new Vector3f(), across = new Vector3f(), along = new Vector3f(), origin =
+            new Vector3f();
 
         float bodyReach;
 

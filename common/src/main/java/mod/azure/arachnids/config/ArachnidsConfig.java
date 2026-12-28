@@ -28,8 +28,21 @@ public class ArachnidsConfig {
     public ScorpionConfigs scorpionBug = new ScorpionConfigs();
 
     @Configurable
+    @Configurable.Comment("Firefly Hopper: flying bug that breathes fire on strafing runs")
+    public FireflyConfigs firefly = new FireflyConfigs();
+
+    @Configurable
+    @Configurable.Comment("Plasma Warrior: lightly armoured warrior that spits small plasma balls at mid range")
+    public PlasmaWarriorConfigs plasmaWarrior = new PlasmaWarriorConfigs();
+
+    @Configurable
     @Configurable.Comment("Heavy bugs (Tanker, Plasma, Scorpion) only appear as part of a Brain Bug colony")
     public ColonyConfigs colonyConfigs = new ColonyConfigs();
+
+    @Configurable
+    @Configurable.Synchronized
+    @Configurable.Comment("Mobile Infantry weapons")
+    public WeaponConfigs weapons = new WeaponConfigs();
 
     public static class EntityConfigs {
 
@@ -88,6 +101,58 @@ public class ArachnidsConfig {
         @Configurable
         @Configurable.Synchronized
         public float workerBugAttackDamage = 7F;
+
+        @Configurable
+        @Configurable.Synchronized
+        public float fireflyHealth = 36F;
+
+        @Configurable
+        @Configurable.Synchronized
+        public float fireflyAttackDamage = 6F;
+
+        @Configurable
+        @Configurable.Synchronized
+        public double fireflyKnockbackRes = 0.6D;
+
+        @Configurable
+        @Configurable.Synchronized
+        public float tigerWarriorHealth = 90F;
+
+        @Configurable
+        @Configurable.Synchronized
+        public float tigerWarriorAttackDamage = 13F;
+
+        @Configurable
+        @Configurable.Synchronized
+        public float tigerWarriorArmor = 24F;
+
+        @Configurable
+        @Configurable.Synchronized
+        public float tigerWarriorArmorToughness = 10F;
+
+        @Configurable
+        @Configurable.Synchronized
+        public double tigerWarriorKnockbackRes = 1.0D;
+
+        @Configurable
+        @Configurable.Synchronized
+        public float plasmaWarriorHealth = 45F;
+
+        @Configurable
+        @Configurable.Synchronized
+        public float plasmaWarriorAttackDamage = 8F;
+
+        @Configurable
+        @Configurable.Synchronized
+        public float plasmaWarriorArmor = 6F;
+
+        @Configurable
+        @Configurable.Synchronized
+        public float plasmaWarriorArmorToughness = 0F;
+
+        @Configurable
+        @Configurable.Synchronized
+        public double plasmaWarriorKnockbackRes = 0.5D;
     }
 
     public static class HeavyBugConfigs {
@@ -246,7 +311,7 @@ public class ArachnidsConfig {
         @Configurable
         @Configurable.Comment("Chance a tanker spawned by a colony starts burrowed, guarding the hive in ambush")
         @Configurable.DecimalRange(min = 0, max = 1)
-        public float burrowAmbushSpawnChance = 0.35F;
+        public float burrowAmbushSpawnChance = 0.6F;
 
         @Configurable
         @Configurable.Comment("A burrowed tanker emerges when a target comes within this range")
@@ -254,13 +319,20 @@ public class ArachnidsConfig {
 
         @Configurable
         @Configurable.Comment(
-            "Re-burrow after being without a target for burrowIdleTicks (off = only scripted/spawn ambushes)"
+            "A burrowed tanker kicks up dust and rumbles while a player is within this range (0 = no warning)"
         )
-        public boolean reburrowWhenIdle = false;
+        @Configurable.DecimalRange(min = 0, max = 64)
+        public double burrowWarningRange = 24D;
+
+        @Configurable
+        @Configurable.Comment(
+            "Dig in after being without a target for burrowIdleTicks (off = only scripted/spawn ambushes)"
+        )
+        public boolean reburrowWhenIdle = true;
 
         @Configurable
         @Configurable.Range(min = 100, max = 24000)
-        public int burrowIdleTicks = 1200;
+        public int burrowIdleTicks = 200;
 
         @Configurable
         @Configurable.Comment("Strength of the camera shake when emerging")
@@ -414,6 +486,90 @@ public class ArachnidsConfig {
         public int sharedAttackLockout = 15;
     }
 
+    public static class FireflyConfigs {
+
+        @Configurable
+        @Configurable.Comment("Damage each time the flame touches a target during a strafing run")
+        public float flameDamage = 3F;
+
+        @Configurable
+        @Configurable.Comment("Ticks between damage pulses on the same target")
+        @Configurable.Range(min = 1, max = 40)
+        public int flameDamageInterval = 10;
+
+        @Configurable
+        @Configurable.Comment("Seconds a target burns after being caught in the flame")
+        public float flameIgniteSeconds = 5F;
+
+        @Configurable
+        @Configurable.DecimalRange(min = 4, max = 32)
+        public double flameRange = 14D;
+
+        @Configurable
+        @Configurable.Comment("Length in blocks of the line of fire a strafing run leaves behind")
+        @Configurable.DecimalRange(min = 2, max = 28)
+        public double flameTrailLength = 18D;
+
+        @Configurable
+        @Configurable.Comment("Ticks the line of fire keeps burning")
+        @Configurable.Range(min = 1, max = 1200)
+        public int flameTrailTicks = 100;
+
+        @Configurable
+        @Configurable.Comment("Damage from standing in the line of fire")
+        public float flameTrailDamage = 2F;
+
+        @Configurable
+        @Configurable.Comment("Let the flame set blocks on fire (also requires mobGriefing)")
+        public boolean flameIgnitesBlocks = false;
+
+        @Configurable
+        @Configurable.Comment("Speed of a strafing run in blocks per tick")
+        @Configurable.DecimalRange(min = 0.2, max = 2)
+        public double strafeSpeed = 0.75D;
+
+        @Configurable
+        @Configurable.Comment("Height above the target during a strafing run")
+        @Configurable.DecimalRange(min = 3, max = 16)
+        public double strafeAltitude = 6D;
+
+        @Configurable
+        @Configurable.Range(min = 0, max = 2400)
+        public int strafeCooldown = 70;
+    }
+
+    public static class PlasmaWarriorConfigs {
+
+        @Configurable
+        @Configurable.Comment("Damage per plasma ball")
+        public float plasmaDirectDamage = 5F;
+
+        @Configurable
+        @Configurable.Comment("Plasma ball speed in blocks per tick")
+        public float plasmaSpeed = 1.1F;
+
+        @Configurable
+        @Configurable.Comment("Plasma balls fired per attack")
+        @Configurable.Range(min = 1, max = 6)
+        public int plasmaBurst = 3;
+
+        @Configurable
+        @Configurable.Comment("Random spread of each ball in degrees")
+        @Configurable.DecimalRange(min = 0, max = 30)
+        public double plasmaSpread = 2.5D;
+
+        @Configurable
+        @Configurable.Comment("Closer targets are attacked in melee instead")
+        public double plasmaMinRange = 6D;
+
+        @Configurable
+        public double plasmaMaxRange = 18D;
+
+        @Configurable
+        @Configurable.Range(min = 0, max = 2400)
+        public int plasmaCooldown = 70;
+    }
+
     public static class ColonyConfigs {
 
         @Configurable
@@ -448,5 +604,170 @@ public class ArachnidsConfig {
         )
         @Configurable.DecimalRange(min = 0, max = 1)
         public float colonyHeavyRegenRate = 0.01F;
+
+        @Configurable
+        @Configurable.Comment("Chance for a warrior raised by the colony to be a Tiger Warrior")
+        @Configurable.DecimalRange(min = 0, max = 1)
+        public float colonyTigerWarriorChance = 0.2F;
+
+        @Configurable
+        @Configurable.Comment("Chance for a warrior raised by the colony to be a Plasma Warrior")
+        @Configurable.DecimalRange(min = 0, max = 1)
+        public float colonyPlasmaWarriorChance = 0.2F;
+
+        @Configurable
+        @Configurable.Comment("Chance for a hopper raised by the colony to be a Firefly")
+        @Configurable.DecimalRange(min = 0, max = 1)
+        public float colonyFireflyChance = 0.35F;
+
+        @Configurable
+        @Configurable.Comment("How far below the surface the brain chamber is dug")
+        @Configurable.Range(min = 14, max = 48)
+        public int hiveDepth = 20;
+
+        @Configurable
+        @Configurable.Comment("Most tunnels a hive digs, counting the ones that lead back to the surface")
+        @Configurable.Range(min = 0, max = 24)
+        public int hiveMaxTunnels = 9;
+
+        @Configurable
+        @Configurable.Comment("Most extra bug holes a hive opens to the surface")
+        @Configurable.Range(min = 0, max = 8)
+        public int hiveMaxBugHoles = 3;
+
+        @Configurable
+        @Configurable.Comment("Blocks a worker digs or places per swing (higher = faster hives)")
+        @Configurable.Range(min = 1, max = 16)
+        public int hiveBlocksPerSwing = 4;
+    }
+
+    public static class WeaponConfigs {
+
+        @Configurable
+        @Configurable.Synchronized
+        @Configurable.Comment("Rounds in a full Morita clip, and the magazine size of both Morita rifles")
+        @Configurable.Range(min = 1, max = 500)
+        public int clipRounds = 60;
+
+        @Configurable
+        @Configurable.Synchronized
+        @Configurable.Comment("Damage per Morita Mk I round before armor")
+        @Configurable.DecimalRange(min = 0, max = 1000)
+        public float moritaMk1Damage = 6F;
+
+        @Configurable
+        @Configurable.Synchronized
+        @Configurable.Comment("Share of armor ignored by Morita Mk I rounds")
+        @Configurable.DecimalRange(min = 0, max = 1)
+        public float moritaMk1ArmorPenetration = 0.15F;
+
+        @Configurable
+        @Configurable.Synchronized
+        @Configurable.Comment("Damage per Morita Mk II round before armor")
+        @Configurable.DecimalRange(min = 0, max = 1000)
+        public float moritaMk2Damage = 7.5F;
+
+        @Configurable
+        @Configurable.Synchronized
+        @Configurable.Comment("Share of armor ignored by Morita Mk II rounds")
+        @Configurable.DecimalRange(min = 0, max = 1)
+        public float moritaMk2ArmorPenetration = 0.5F;
+
+        @Configurable
+        @Configurable.Synchronized
+        @Configurable.Comment("Damage dealt when hitting with the gun itself")
+        @Configurable.DecimalRange(min = 0, max = 1000)
+        public float bashDamage = 5F;
+
+        @Configurable
+        @Configurable.Synchronized
+        @Configurable.Comment("Reload automatically when pulling the trigger on an empty weapon")
+        public boolean autoReloadOnEmpty = true;
+
+        @Configurable
+        @Configurable.Synchronized
+        @Configurable.Comment("Tactical Oxygen Nuke damage inside the core of the blast, falling off towards the edge")
+        @Configurable.DecimalRange(min = 0, max = 10000)
+        public float nukeDamage = 160F;
+
+        @Configurable
+        @Configurable.Synchronized
+        @Configurable.Comment("Tactical Oxygen Nuke damage radius in blocks")
+        @Configurable.DecimalRange(min = 1, max = 64)
+        public float nukeBlastRadius = 14F;
+
+        @Configurable
+        @Configurable.Synchronized
+        @Configurable.Comment("How hard the Tactical Oxygen Nuke hits blocks (TNT is 4)")
+        @Configurable.DecimalRange(min = 0, max = 32)
+        public float nukeExplosionPower = 9F;
+
+        @Configurable
+        @Configurable.Synchronized
+        @Configurable.Comment("Whether the Tactical Oxygen Nuke destroys blocks")
+        public boolean nukeBreaksBlocks = true;
+
+        @Configurable
+        @Configurable.Synchronized
+        @Configurable.Comment("M55 rocket speed in blocks per tick")
+        @Configurable.DecimalRange(min = 0.2, max = 8)
+        public float rocketSpeed = 2.6F;
+
+        @Configurable
+        @Configurable.Synchronized
+        @Configurable.Comment("Blocks an M55 rocket flies straight before it starts to drop")
+        @Configurable.DecimalRange(min = 0, max = 1024)
+        public float rocketFlatRange = 220F;
+
+        @Configurable
+        @Configurable.Synchronized
+        @Configurable.Comment("MX-90 damage near the center of the blast")
+        @Configurable.DecimalRange(min = 0, max = 10000)
+        public float grenadeDamage = 45F;
+
+        @Configurable
+        @Configurable.Synchronized
+        @Configurable.Comment("MX-90 damage radius in blocks")
+        @Configurable.DecimalRange(min = 1, max = 64)
+        public float grenadeBlastRadius = 6.5F;
+
+        @Configurable
+        @Configurable.Synchronized
+        @Configurable.Comment("How hard the MX-90 hits blocks (TNT is 4)")
+        @Configurable.DecimalRange(min = 0, max = 32)
+        public float grenadeExplosionPower = 3F;
+
+        @Configurable
+        @Configurable.Synchronized
+        @Configurable.Comment("Whether the MX-90 destroys blocks")
+        public boolean grenadeBreaksBlocks = true;
+
+        @Configurable
+        @Configurable.Synchronized
+        @Configurable.Comment("Ticks between releasing an MX-90 and the explosion")
+        @Configurable.Range(min = 1, max = 600)
+        public int grenadeFuseTicks = 80;
+
+        @Configurable
+        @Configurable.Synchronized
+        @Configurable.Comment("MX-90 throw speed in blocks per tick")
+        @Configurable.DecimalRange(min = 0.1, max = 5)
+        public float grenadeThrowSpeed = 1.05F;
+
+        @Configurable
+        @Configurable.Synchronized
+        @Configurable.Comment("Damage dealt when a flare hits something directly")
+        @Configurable.DecimalRange(min = 0, max = 1000)
+        public float flareDamage = 4F;
+
+        @Configurable
+        @Configurable.Synchronized
+        @Configurable.Comment("Ticks a flare keeps burning")
+        @Configurable.Range(min = 20, max = 12000)
+        public int flareBurnTicks = 1200;
+
+        @Configurable
+        @Configurable.Comment("Show the ammo panel while holding a Mobile Infantry weapon")
+        public boolean weaponHud = true;
     }
 }

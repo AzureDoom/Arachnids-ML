@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "arachnids:bullet",
+    "arachnids:frag_grenade",
+    "arachnids:tactical_oxygen_nuke"
+  ]
+}

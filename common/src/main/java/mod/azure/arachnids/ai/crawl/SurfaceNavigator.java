@@ -1,0 +1,731 @@
+package mod.azure.arachnids.ai.crawl;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import mod.azure.arachnids.ai.util.MovementUtils;
+
+public final class SurfaceNavigator {
+
+    public enum Result {
+        MOVING,
+        ARRIVED,
+        UNREACHABLE,
+        STUCK
+    }
+
+    private static final int MAX_EXPANSIONS = 6000;
+
+    private static final int SEARCH_BUDGET = 500;
+
+    private static final int GRID_LIFETIME = 10;
+
+    private static final int REPATH_TICKS = 20;
+
+    private static final int FAILED_REPATH_TICKS = 15;
+
+    private static final int LOOKAHEAD_NODES = 3;
+
+    private static final int AVOID_TICKS = 200;
+
+    private static final int MAX_STUCK = 6;
+
+    private static final int UNSTICK_ATTEMPT = 3;
+
+    private static final double STUCK_RANGE_SQR = 3.0D * 3.0D;
+
+    private static final double RAISED_HEIGHT = 0.5D;
+
+    private static final double FACING_DISTANCE = 2.5D;
+
+    private static final float TURN_SPEED = 20.0F;
+
+    private static final int GOAL_DROP = 6;
+
+    private static final double SETTLED_RANGE_SQR = 0.75D * 0.75D;
+
+    private static final double HOLD_PULL = 0.05D;
+
+    private static final double RETURN_SPEED = 0.15D;
+
+    private static final double FLOOR_PULL = 0.35D;
+
+    private static final double MIN_EXTERNAL_PUSH_SQR = 0.12D * 0.12D;
+
+    private static final double[] STAND_OFFSETS = { 0.0D, 0.06D, -0.06D, 0.12D, -0.12D };
+
+    private final Mob mob;
+
+    private final SurfaceCrawl body;
+
+    private final LevelSurfaceGrid grid;
+
+    private final Map<Long, Long> avoided = new HashMap<>();
+
+    private @Nullable SurfaceFollower follower;
+
+    private @Nullable SurfacePathfinder search;
+
+    private boolean searchContinuesPath;
+
+    private boolean returnToStart;
+
+    private @Nullable BlockPos goal;
+
+    private BlockPos searchedGoal = BlockPos.ZERO;
+
+    private @Nullable BlockPos settledGoal;
+
+    private Vec3 settledPosition = Vec3.ZERO;
+
+    private boolean partial;
+
+    private int gridAge;
+
+    private int repathCooldown;
+
+    private boolean awaitingRetry;
+
+    private int stuckCount;
+
+    private Vec3 stuckPosition = Vec3.ZERO;
+
+    private boolean driven;
+
+    private double followerHalf;
+
+    private int followerHeight;
+
+    public SurfaceNavigator(Mob mob, SurfaceCrawl body) {
+        this.mob = mob;
+        this.body = body;
+        this.grid = new LevelSurfaceGrid(mob);
+    }
+
+    public Result moveTo(BlockPos destination, double radius, double speed) {
+        return moveTo(destination, radius, speed, SurfaceRouteStyle.DIRECT);
+    }
+
+    public Result moveTo(
+        BlockPos destination,
+        double radius,
+        double speed,
+        SurfaceRouteStyle style
+    ) {
+        driven = true;
+
+        if (++gridAge >= GRID_LIFETIME && search == null) {
+            gridAge = 0;
+            grid.clear();
+        }
+
+        if (repathCooldown > 0) {
+            repathCooldown--;
+        }
+
+        prepareFollower();
+        goal = settle(destination);
+
+        if ((isWithin(goal, radius) || isSettledAt(goal)) && !body.isInAirBetweenSurfaces()) {
+            clearRoute();
+            hold();
+            return Result.ARRIVED;
+        }
+
+        var outcome = updateRoute(radius, style);
+
+        if (outcome != null) {
+            hold();
+            return outcome;
+        }
+
+        if (!follower.hasPath()) {
+            hold();
+            return Result.MOVING;
+        }
+
+        return switch (advanceFollower(speed)) {
+            case MOVING -> {
+                applyMotion();
+                yield Result.MOVING;
+            }
+            case FINISHED -> finishRoute();
+            case STUCK -> avoidCurrentNode();
+        };
+    }
+
+    private SurfaceFollower.Progress advanceFollower(double speed) {
+        return follower.tick(
+            mob.getX(),
+            mob.getY() + body.getCrawlHalf(),
+            mob.getZ(),
+            mob.onGround(),
+            speed
+        );
+    }
+
+    public void stop() {
+        clearRoute();
+        stuckCount = 0;
+    }
+
+    public int remainingNodes() {
+        return follower == null ? 0 : follower.remaining();
+    }
+
+    public void release() {
+        clearRoute();
+
+        if (body.isClinging()) {
+            body.setClinging(false, Direction.DOWN);
+        }
+    }
+
+    public void afterBrainTick() {
+        if (mob.isPassenger() || mob.noPhysics) {
+            release();
+            body.setCompact(false);
+            driven = false;
+            return;
+        }
+
+        if (!mob.isAlive() || mob.isInWater() && !driven) {
+            release();
+        }
+
+        if (driven) {
+            driven = false;
+            return;
+        }
+
+        clearRoute();
+
+        if (!body.isClinging()) {
+            tryStand();
+            return;
+        }
+
+        var push = mob.getDeltaMovement();
+
+        if (push.horizontalDistanceSqr() > MIN_EXTERNAL_PUSH_SQR) {
+            if (body.getAttachFace() != Direction.DOWN) {
+                release();
+            } else if (!tryStand()) {
+                mob.setDeltaMovement(push.x, -FLOOR_PULL, push.z);
+            }
+            return;
+        }
+
+        hold();
+    }
+
+    private void prepareFollower() {
+        var half = body.getCrawlHalf();
+        var height = Mth.ceil(body.getUprightDimensions().height() - 0.05F);
+
+        if (follower == null || Math.abs(followerHalf - half) > 0.02D || followerHeight != height) {
+            followerHalf = half;
+            followerHeight = height;
+            follower = new SurfaceFollower(grid, height, half, body.getUprightDimensions().width() * 0.5D);
+            search = null;
+        }
+    }
+
+    private @Nullable Result updateRoute(double radius, SurfaceRouteStyle style) {
+        if (search == null && needsRoute()) {
+            startSearch(radius, style);
+        }
+
+        if (search == null) {
+            return null;
+        }
+
+        var status = search.step(SEARCH_BUDGET);
+
+        if (status == SurfacePathfinder.Status.SEARCHING) {
+            return null;
+        }
+
+        var found = search;
+        search = null;
+
+        if (status == SurfacePathfinder.Status.FAILED) {
+            repathCooldown = FAILED_REPATH_TICKS;
+            awaitingRetry = true;
+
+            if (follower.hasPath()) {
+                return null;
+            }
+
+            return Result.UNREACHABLE;
+        }
+
+        partial = status == SurfacePathfinder.Status.PARTIAL;
+        repathCooldown = REPATH_TICKS;
+        settledGoal = null;
+
+        if (searchContinuesPath && follower.hasPath()) {
+            follower.extend(found.path());
+        } else {
+            follower.follow(found.path(), returnToStart);
+            returnToStart = false;
+        }
+
+        return follower.hasPath() ? null : finishRoute();
+    }
+
+    private boolean needsRoute() {
+        if (!follower.hasPath()) {
+            return !awaitingRetry || repathCooldown <= 0 || !searchedGoal.equals(goal);
+        }
+
+        if (repathCooldown > 0) {
+            return false;
+        }
+
+        var drift = searchedGoal.distSqr(goal);
+        var allowed = Math.max(1.0D, follower.remaining() * 0.15D);
+        return drift > allowed * allowed;
+    }
+
+    private void startSearch(double radius, SurfaceRouteStyle style) {
+        var now = mob.level().getGameTime();
+        avoided.values().removeIf(expiry -> expiry <= now);
+
+        SurfaceNode start;
+        searchContinuesPath = follower.hasPath();
+
+        if (searchContinuesPath) {
+            start = follower.keepOnly(LOOKAHEAD_NODES);
+        } else {
+            grid.clear();
+            gridAge = 0;
+            start = locate();
+            returnToStart = false;
+
+            if (body.isClinging() && !isAttachable()) {
+                var corner = nearestCorner();
+
+                if (corner != null) {
+                    start = corner;
+                    returnToStart = true;
+                }
+            }
+        }
+
+        if (start == null) {
+            return;
+        }
+
+        searchedGoal = goal;
+        awaitingRetry = false;
+        search = new SurfacePathfinder(
+            grid,
+            start,
+            goal.getX(),
+            goal.getY(),
+            goal.getZ(),
+            radius,
+            followerHeight,
+            style,
+            MAX_EXPANSIONS,
+            avoided.keySet()
+        );
+    }
+
+    private Result finishRoute() {
+        hold();
+
+        if (search != null) {
+            return Result.MOVING;
+        }
+
+        var wasPartial = partial;
+        clearRoute();
+        stuckCount = 0;
+        repathCooldown = 0;
+
+        if (wasPartial) {
+            repathCooldown = FAILED_REPATH_TICKS;
+            awaitingRetry = true;
+            return Result.UNREACHABLE;
+        }
+
+        if (goal.distSqr(searchedGoal) > 1.0D) {
+            return Result.MOVING;
+        }
+
+        settledGoal = goal;
+        settledPosition = mob.position();
+        return Result.ARRIVED;
+    }
+
+    private boolean isSettledAt(BlockPos cell) {
+        return cell.equals(settledGoal)
+            && mob.position().subtract(settledPosition).lengthSqr() < SETTLED_RANGE_SQR;
+    }
+
+    private Result avoidCurrentNode() {
+        var node = follower.current();
+        avoided.put(
+            SurfacePathfinder.key(node.x(), node.y(), node.z(), node.face()),
+            mob.level().getGameTime() + AVOID_TICKS
+        );
+        clearRoute();
+        grid.clear();
+        repathCooldown = 0;
+
+        if (mob.position().subtract(stuckPosition).lengthSqr() > STUCK_RANGE_SQR) {
+            stuckCount = 0;
+            stuckPosition = mob.position();
+        }
+
+        if (++stuckCount == UNSTICK_ATTEMPT) {
+            unstick();
+        }
+
+        if (stuckCount >= MAX_STUCK) {
+            stuckCount = 0;
+            return Result.STUCK;
+        }
+
+        return Result.MOVING;
+    }
+
+    private void unstick() {
+        var node = locate();
+
+        if (node == null) {
+            return;
+        }
+
+        var size = body.getCrawlHalf() * 2.0D;
+        var raised = grid.cell(node.x(), node.y(), node.z()) == SurfaceGrid.RAISED_FLOOR;
+        var position = new Vec3(
+            node.x() + 0.5D,
+            node.y() + (raised ? RAISED_HEIGHT : 0.0D),
+            node.z() + 0.5D
+        );
+
+        if (fitsCube(position, size)) {
+            body.setCompact(true);
+            mob.setPos(position);
+        }
+    }
+
+    private @Nullable SurfaceNode locate() {
+        return SurfaceLocator.locate(
+            grid,
+            mob.getX(),
+            mob.getY() + body.getCrawlHalf(),
+            mob.getZ(),
+            mob.getBbWidth() * 0.5D,
+            body.isClinging() ? body.getAttachFace().ordinal() : SurfaceFace.DOWN,
+            mob.onGround()
+        );
+    }
+
+    private void applyMotion() {
+        var velocity = new Vec3(follower.velocityX(), follower.velocityY(), follower.velocityZ());
+
+        switch (follower.motion()) {
+            case WALK -> walk(velocity);
+            case CLING -> cling(Direction.values()[follower.face()], velocity);
+            case AIR -> {
+                if (body.isClinging()) {
+                    body.setClinging(false, Direction.DOWN);
+                }
+                settleIntoCube();
+                body.setCompact(true);
+                mob.setDeltaMovement(velocity.x, Math.min(0.0D, mob.getDeltaMovement().y), velocity.z);
+            }
+            case SWIM -> {
+                if (body.isClinging()) {
+                    body.setClinging(false, Direction.DOWN);
+                }
+                fitWhileSwimming();
+                mob.setDeltaMovement(velocity.x, velocity.y + 0.02D, velocity.z);
+                faceAlongPath();
+            }
+        }
+
+        mob.hasImpulse = true;
+    }
+
+    private void fitWhileSwimming() {
+        var node = follower.current();
+        var x = Mth.floor(mob.getX());
+        var y = Mth.floor(mob.getY() + body.getCrawlHalf());
+        var z = Mth.floor(mob.getZ());
+
+        if (
+            grid.canStand(node.x(), node.y(), node.z(), followerHeight + 1)
+                && grid.canStand(x, y, z, followerHeight + 1)
+        ) {
+            tryStand();
+        } else if (!body.isCompact()) {
+            settleIntoCube();
+            body.setCompact(true);
+        }
+    }
+
+    private void walk(Vec3 velocity) {
+        if ((body.isClinging() || body.isCompact()) && !tryStand()) {
+            cling(Direction.DOWN, new Vec3(velocity.x, -FLOOR_PULL, velocity.z));
+            return;
+        }
+
+        var steered = MovementUtils.steerAwayFromDangerEntities(mob, new Vec3(velocity.x, 0.0D, velocity.z));
+        mob.setDeltaMovement(steered.x, mob.getDeltaMovement().y, steered.z);
+        faceAlongPath();
+    }
+
+    private void cling(Direction attach, Vec3 velocity) {
+        settleIntoCube();
+        var shown = attach == Direction.UP ? wallBeside() : attach;
+        body.setClinging(true, shown);
+        mob.setDeltaMovement(velocity);
+
+        var normal = Vec3.atLowerCornerOf(shown.getNormal());
+        var along = velocity.subtract(normal.scale(velocity.dot(normal)));
+
+        if (along.lengthSqr() > 1.0E-4D) {
+            body.setCrawlForward(along.normalize());
+            faceAlongPath();
+        }
+    }
+
+    private Direction wallBeside() {
+        if (body.isOffFloor()) {
+            return body.getAttachFace();
+        }
+
+        var x = Mth.floor(mob.getX());
+        var y = Mth.floor(mob.getY() + body.getCrawlHalf());
+        var z = Mth.floor(mob.getZ());
+
+        for (var direction : Direction.Plane.HORIZONTAL) {
+            if (grid.canAttach(x, y, z, direction.ordinal())) {
+                return direction;
+            }
+        }
+
+        return Direction.DOWN;
+    }
+
+    private void settleIntoCube() {
+        var size = body.getCrawlHalf() * 2.0D;
+
+        if (body.isCompact() || body.getUprightDimensions().height() >= size) {
+            return;
+        }
+
+        if (fitsCube(mob.position(), size)) {
+            return;
+        }
+
+        var x = Mth.floor(mob.getX()) + 0.5D;
+        var y = Mth.floor(mob.getY()) + Math.max(0.0D, 1.0D - size);
+        var z = Mth.floor(mob.getZ()) + 0.5D;
+        var lowered = new Vec3(mob.getX(), Math.min(mob.getY(), y), mob.getZ());
+        var centered = new Vec3(x, Math.min(mob.getY(), y), z);
+
+        if (fitsCube(lowered, size)) {
+            mob.setPos(lowered);
+        } else if (fitsCube(centered, size)) {
+            mob.setPos(centered);
+        }
+    }
+
+    private boolean fitsCube(Vec3 position, double size) {
+        var half = size * 0.5D - 1.0E-4D;
+        var box = new AABB(
+            position.x - half,
+            position.y + 1.0E-4D,
+            position.z - half,
+            position.x + half,
+            position.y + size - 1.0E-4D,
+            position.z + half
+        );
+        return mob.level().noCollision(mob, box);
+    }
+
+    private void faceAlongPath() {
+        var node = follower.ahead(mob.getX(), mob.getZ(), FACING_DISTANCE);
+
+        if (node != null) {
+            face(new Vec3(node.centerX() - mob.getX(), 0.0D, node.centerZ() - mob.getZ()).normalize());
+        }
+    }
+
+    private void face(Vec3 movement) {
+        if (movement.horizontalDistanceSqr() < 1.0E-4D) {
+            return;
+        }
+
+        var wanted = (float) (Mth.atan2(movement.z, movement.x) * Mth.RAD_TO_DEG) - 90.0F;
+        var yaw = Mth.approachDegrees(mob.getYRot(), wanted, TURN_SPEED);
+        mob.setYRot(yaw);
+        mob.yBodyRot = yaw;
+        mob.yHeadRot = yaw;
+        mob.getLookControl()
+            .setLookAt(mob.getX() + movement.x * 4.0D, mob.getEyeY() + movement.y, mob.getZ() + movement.z * 4.0D);
+    }
+
+    private void hold() {
+        if (!body.isClinging()) {
+            if (mob.onGround()) {
+                mob.setDeltaMovement(0.0D, mob.getDeltaMovement().y, 0.0D);
+            }
+            return;
+        }
+
+        var attach = body.getAttachFace();
+
+        if (attach == Direction.DOWN && tryStand()) {
+            return;
+        }
+
+        var x = Mth.floor(mob.getX());
+        var y = Mth.floor(mob.getY() + body.getCrawlHalf());
+        var z = Mth.floor(mob.getZ());
+
+        if (mob.tickCount % GRID_LIFETIME == 0) {
+            grid.clear();
+        }
+
+        if (!grid.canAttach(x, y, z, attach.ordinal())) {
+            var replacement = findFace(x, y, z);
+
+            if (replacement == null) {
+                returnToCorner();
+                return;
+            }
+
+            attach = replacement;
+            body.setClinging(true, attach);
+        }
+
+        mob.setDeltaMovement(Vec3.atLowerCornerOf(attach.getNormal()).scale(HOLD_PULL));
+    }
+
+    private void returnToCorner() {
+        var corner = nearestCorner();
+
+        if (corner == null) {
+            release();
+            return;
+        }
+
+        var attach = Direction.values()[corner.face()];
+        var reach = 0.5D - body.getCrawlHalf();
+        var offset = new Vec3(
+            corner.x() + 0.5D + attach.getStepX() * reach - mob.getX(),
+            corner.y() + 0.5D + attach.getStepY() * reach - mob.getY() - body.getCrawlHalf(),
+            corner.z() + 0.5D + attach.getStepZ() * reach - mob.getZ()
+        );
+        var distance = offset.length();
+        body.setClinging(true, attach);
+        mob.setDeltaMovement(distance > RETURN_SPEED ? offset.scale(RETURN_SPEED / distance) : offset);
+    }
+
+    private @Nullable SurfaceNode nearestCorner() {
+        return SurfaceLocator.nearestCorner(
+            grid,
+            mob.getX(),
+            mob.getY() + body.getCrawlHalf(),
+            mob.getZ(),
+            body.getCrawlHalf()
+        );
+    }
+
+    private boolean isAttachable() {
+        return findFace(
+            Mth.floor(mob.getX()),
+            Mth.floor(mob.getY() + body.getCrawlHalf()),
+            Mth.floor(mob.getZ())
+        ) != null;
+    }
+
+    private @Nullable Direction findFace(int x, int y, int z) {
+        for (var direction : Direction.values()) {
+            if (direction != Direction.UP && grid.canAttach(x, y, z, direction.ordinal())) {
+                return direction;
+            }
+        }
+
+        return null;
+    }
+
+    private boolean tryStand() {
+        if (!body.isCompact()) {
+            if (body.isClinging()) {
+                body.setClinging(false, Direction.DOWN);
+            }
+            return true;
+        }
+
+        var upright = body.getUprightDimensions();
+
+        for (var offsetX : STAND_OFFSETS) {
+            for (var offsetZ : STAND_OFFSETS) {
+                var position = mob.position().add(offsetX, 0.0D, offsetZ);
+
+                if (mob.level().noCollision(mob, upright.makeBoundingBox(position).deflate(1.0E-4D))) {
+                    body.setClinging(false, Direction.DOWN);
+                    mob.setPos(position);
+                    body.setCompact(false);
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private BlockPos settle(BlockPos destination) {
+        var x = destination.getX();
+        var z = destination.getZ();
+
+        for (var offset = 0; offset <= GOAL_DROP; offset++) {
+            var y = destination.getY() - offset;
+
+            if (!grid.isPassable(x, y, z)) {
+                break;
+            }
+
+            for (var face = 0; face < SurfaceFace.COUNT; face++) {
+                if (grid.canAttach(x, y, z, face)) {
+                    return new BlockPos(x, y, z);
+                }
+            }
+        }
+
+        return destination.immutable();
+    }
+
+    private boolean isWithin(BlockPos cell, double radius) {
+        var dx = Mth.floor(mob.getX()) - cell.getX();
+        var dy = Mth.floor(mob.getY() + body.getCrawlHalf()) - cell.getY();
+        var dz = Mth.floor(mob.getZ()) - cell.getZ();
+        return dx * dx + dy * dy + dz * dz <= radius * radius + 1.0E-4D;
+    }
+
+    private void clearRoute() {
+        search = null;
+        partial = false;
+
+        if (follower != null && follower.hasPath()) {
+            follower.follow(List.of());
+        }
+    }
+}

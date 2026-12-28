@@ -24,12 +24,18 @@ public final class ColonyBounds {
 
     private BlockPos centre;
 
+    private int surfaceY = Integer.MIN_VALUE;
+
     public ColonyBounds(BlockPos initialCentre) {
         this.centre = initialCentre;
     }
 
     public void updateCentre(BlockPos newCentre) {
         this.centre = newCentre;
+    }
+
+    public void updateSurface(int surfaceY) {
+        this.surfaceY = surfaceY;
     }
 
     public BlockPos centre() {
@@ -42,7 +48,7 @@ public final class ColonyBounds {
             centre.getY() - RADIUS_V,
             centre.getZ() - RADIUS_H,
             centre.getX() + RADIUS_H,
-            centre.getY() + RADIUS_V,
+            Math.max(centre.getY(), surfaceY) + RADIUS_V,
             centre.getZ() + RADIUS_H
         );
     }

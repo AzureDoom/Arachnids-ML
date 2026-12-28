@@ -1,8 +1,11 @@
 package mod.azure.arachnids.platform;
 
+import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.SpawnEggItem;
 
@@ -31,6 +34,15 @@ public class FabricCommonRegistry implements CommonRegistry {
     @Override
     public <T> Supplier<T> register(Registry<? super T> registry, String registryName, Supplier<? extends T> supplier) {
         return (Supplier<T>) registerSupplier(registry, registryName, supplier);
+    }
+
+    @Override
+    public Holder<ArmorMaterial> registerArmorMaterial(String name, Supplier<ArmorMaterial> material) {
+        return Registry.registerForHolder(
+            BuiltInRegistries.ARMOR_MATERIAL,
+            CommonMod.modResource(name),
+            material.get()
+        );
     }
 
     @Override

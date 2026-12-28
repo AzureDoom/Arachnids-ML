@@ -1,6 +1,29 @@
-v0.4.0
+v0.5.0
 
-- Added Plasma Bug, Scorpion Bug, and Tanker Bugs.
-- Added custom hitboxes to all mobs but the Chariot bug.
-- Added a basic IK system to legs and bodies to shift on slopes.
-- Fixed colonies never properly regenerating.
+- Added the Firefly Hopper, which strafes targets, leaves a line of fire on the ground and never picks up targets.
+- Added the Tiger Warrior, a tougher and more heavily armored Warrior.
+- Added the Plasma Warrior, a lightly armored Warrior that spits small purple plasma balls at mid range and fights in melee up close.
+- Colonies now dig real underground hives instead of surface domes and straight shafts: a sloping descent, a brain chamber, winding tunnels, warrens, larders and extra bug holes with rubble mounds.
+- Chariot Bugs now carry the Brain Bug down into its chamber once it is dug.
+- Workers shore up loose sand, clear cave-ins and keep finished tunnels open.
+- Hoppers now fly with real momentum, bank into turns, beat their wings properly and dive at an angle to strike or grab.
+- Hives now save and resume instead of digging new shafts every time the world loads.
+- Workers no longer flee from passive mobs or from monsters behind walls.
+- Added the Morita Mk I Rifle and the Morita II Assault Rifle, with automatic fire, aiming, recoil, reloading and a bash attack. The Morita II punches through armor much better.
+- Added the Morita Scope. Craft it together with either rifle to fit it, or craft a scoped rifle alone to take it off.
+- Added Flares. Morita rifles can switch to an underbarrel flare launcher when flares are available. Flares climb, drift down slowly and light up the ground below.
+- Added the M55 Rocket Launcher and its Tactical Oxygen Nuke rockets.
+- Added the MX-90 Fragmentation Grenade, thrown by hand or with its own key.
+- Added Mobile Infantry armor.
+- Added crafting recipes for all weapons, ammo and armor, plus a Mobile Infantry creative tab.
+- Added config options for the weapons, the new bugs and the hives.
+- Warriors, Workers and Chariot Bugs now travel through the hive's tunnels and slip past each other in passages. Warriors also use the tunnels to reach attackers on the surface.
+- Idle Tankers now bury themselves by default after 10 seconds without a target, sinking into the ground and tunneling away from hive openings and rooms.
+- Buried Tankers now leave a small mound of earth, and kick up dust and rumble when a player comes close. The range is set in the config.
+- Buried Tankers now also burst out when their colony is attacked nearby.
+- Rebuilt wall crawling: Warriors, Tiger Warriors, Plasma Warriors and now Workers scale cliffs, walls and pits to reach a target, step over small ledges and climb down again.
+- Idle Warriors and Workers sometimes climb hive walls and cliffs and rest there, with their legs gripping the surface.
+- Fixed Warriors not turning their body to face a target while standing still.
+- Fixed bugs treating single-block steps as walls when walking.
+- Fixed plasma glow cutting holes in water and clouds.
+- Now requires AzureLib 3.2.16 or newer.

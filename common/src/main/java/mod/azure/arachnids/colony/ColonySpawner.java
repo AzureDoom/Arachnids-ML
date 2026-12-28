@@ -9,7 +9,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.util.Random;
 
-import mod.azure.arachnids.mob.brainbug.BrainBug;
+import mod.azure.arachnids.CommonMod;
 import mod.azure.arachnids.mob.chariotbug.ChariotBug;
 import mod.azure.arachnids.mob.hopperbug.HopperBug;
 import mod.azure.arachnids.mob.plasmabug.PlasmaBug;
@@ -21,12 +21,62 @@ import mod.azure.arachnids.registry.EntityRegistry;
 
 public final class ColonySpawner {
 
-    public ChariotBug trySpawnChariot(ServerLevel level, ColonyBounds bounds, BrainBug brain, Random rng) {
-        var pos = findSpawnPos(level, bounds, rng);
-        if (pos == null)
-            return null;
+    private static final int FLYER_ALTITUDE = 8;
 
-        var entity = EntityRegistry.CHARIOTBUG.get().create(level);
+    private static final double HEAVY_SPAWN_MARGIN = 3.0D;
+
+    public ChariotBug trySpawnChariot(ServerLevel level, BugColony colony, Random rng) {
+        return trySpawnGround(level, colony, EntityRegistry.CHARIOTBUG.get(), rng);
+    }
+
+    public WorkerBug trySpawnWorker(ServerLevel level, BugColony colony, Random rng) {
+        return trySpawnGround(level, colony, EntityRegistry.WORKERBUG.get(), rng);
+    }
+
+    public WarriorBug trySpawnWarrior(ServerLevel level, BugColony colony, Random rng) {
+        return trySpawnGround(level, colony, pickWarrior(rng), rng);
+    }
+
+    public HopperBug trySpawnHopper(ServerLevel level, BugColony colony, Random rng) {
+        var mouths = colony.getHive().openMouths();
+        var origin = mouths.isEmpty() ? colony.getBounds().centre() : mouths.get(rng.nextInt(mouths.size()));
+        var x = origin.getX() + rng.nextInt(9) - 4;
+        var z = origin.getZ() + rng.nextInt(9) - 4;
+        var y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) + FLYER_ALTITUDE;
+        return spawnAt(level, new BlockPos(x, y, z), pickHopper(rng), rng);
+    }
+
+    private static EntityType<? extends WarriorBug> pickWarrior(Random rng) {
+        var config = CommonMod.getConfig().colonyConfigs;
+        var roll = rng.nextFloat();
+
+        if (roll < config.colonyTigerWarriorChance) {
+            return EntityRegistry.TIGER_WARRIOR.get();
+        }
+
+        return roll < config.colonyTigerWarriorChance + config.colonyPlasmaWarriorChance
+            ? EntityRegistry.PLASMA_WARRIOR.get()
+            : EntityRegistry.WARRIORBUG.get();
+    }
+
+    private static EntityType<? extends HopperBug> pickHopper(Random rng) {
+        return rng.nextFloat() < CommonMod.getConfig().colonyConfigs.colonyFireflyChance
+            ? EntityRegistry.FIREFLY.get()
+            : EntityRegistry.HOPPERBUG.get();
+    }
+
+    private <T extends Mob> T trySpawnGround(ServerLevel level, BugColony colony, EntityType<T> type, Random rng) {
+        var pos = findDenPos(level, colony, type);
+
+        if (pos == null)
+            pos = findSpawnPos(level, colony.getBounds(), rng);
+
+        return pos == null ? null : spawnAt(level, pos, type, rng);
+    }
+
+    private static <T extends Mob> T spawnAt(ServerLevel level, BlockPos pos, EntityType<T> type, Random rng) {
+        var entity = type.create(level);
+
         if (entity == null)
             return null;
 
@@ -35,50 +85,25 @@ public final class ColonySpawner {
         return entity;
     }
 
-    public WorkerBug trySpawnWorker(ServerLevel level, ColonyBounds bounds, BrainBug brain, Random rng) {
-        var pos = findSpawnPos(level, bounds, rng);
-        if (pos == null)
-            return null;
+    private static BlockPos findDenPos(ServerLevel level, BugColony colony, EntityType<?> type) {
+        for (var attempt = 0; attempt < 6; attempt++) {
+            var pos = colony.getHive().findDen(level.getRandom());
 
-        var entity = EntityRegistry.WORKERBUG.get().create(level);
-        if (entity == null)
-            return null;
+            if (pos == null)
+                return null;
 
-        entity.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, rng.nextFloat() * 360, 0);
-        level.addFreshEntityWithPassengers(entity);
-        return entity;
+            if (
+                level.isLoaded(pos)
+                    && level.noCollision(type.getSpawnAABB(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5))
+            )
+                return pos;
+        }
+
+        return null;
     }
 
-    public WarriorBug trySpawnWarrior(ServerLevel level, ColonyBounds bounds, BrainBug brain, Random rng) {
-        var pos = findSpawnPos(level, bounds, rng);
-        if (pos == null)
-            return null;
-
-        var entity = EntityRegistry.WARRIORBUG.get().create(level);
-        if (entity == null)
-            return null;
-
-        entity.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, rng.nextFloat() * 360, 0);
-        level.addFreshEntityWithPassengers(entity);
-        return entity;
-    }
-
-    public HopperBug trySpawnHopper(ServerLevel level, ColonyBounds bounds, BrainBug brain, Random rng) {
-        var pos = findSpawnPos(level, bounds, rng);
-        if (pos == null)
-            return null;
-
-        var entity = EntityRegistry.HOPPERBUG.get().create(level);
-        if (entity == null)
-            return null;
-
-        entity.moveTo(pos.getX() + 0.5, pos.getY() + 5, pos.getZ() + 0.5, rng.nextFloat() * 360, 0);
-        level.addFreshEntityWithPassengers(entity);
-        return entity;
-    }
-
-    public TankerBug trySpawnTanker(ServerLevel level, ColonyBounds bounds, BrainBug brain, Random rng) {
-        var tanker = trySpawnHeavy(level, bounds, EntityRegistry.TANKERBUG.get(), rng);
+    public TankerBug trySpawnTanker(ServerLevel level, BugColony colony, Random rng) {
+        var tanker = trySpawnHeavy(level, colony, EntityRegistry.TANKERBUG.get(), rng);
 
         if (tanker != null) {
             var config = TankerBug.config();
@@ -91,16 +116,16 @@ public final class ColonySpawner {
         return tanker;
     }
 
-    public PlasmaBug trySpawnPlasma(ServerLevel level, ColonyBounds bounds, BrainBug brain, Random rng) {
-        return trySpawnHeavy(level, bounds, EntityRegistry.PLASMABUG.get(), rng);
+    public PlasmaBug trySpawnPlasma(ServerLevel level, BugColony colony, Random rng) {
+        return trySpawnHeavy(level, colony, EntityRegistry.PLASMABUG.get(), rng);
     }
 
-    public ScorpionBug trySpawnScorpion(ServerLevel level, ColonyBounds bounds, BrainBug brain, Random rng) {
-        return trySpawnHeavy(level, bounds, EntityRegistry.SCORPIONBUG.get(), rng);
+    public ScorpionBug trySpawnScorpion(ServerLevel level, BugColony colony, Random rng) {
+        return trySpawnHeavy(level, colony, EntityRegistry.SCORPIONBUG.get(), rng);
     }
 
-    private <T extends Mob> T trySpawnHeavy(ServerLevel level, ColonyBounds bounds, EntityType<T> type, Random rng) {
-        var pos = findHeavySpawnPos(level, bounds, type, rng);
+    private <T extends Mob> T trySpawnHeavy(ServerLevel level, BugColony colony, EntityType<T> type, Random rng) {
+        var pos = findHeavySpawnPos(level, colony, type, rng);
 
         if (pos == null)
             return null;
@@ -116,12 +141,12 @@ public final class ColonySpawner {
         return entity;
     }
 
-    private BlockPos findHeavySpawnPos(ServerLevel level, ColonyBounds bounds, EntityType<?> type, Random rng) {
-        var centre = bounds.centre();
+    private BlockPos findHeavySpawnPos(ServerLevel level, BugColony colony, EntityType<?> type, Random rng) {
+        var centre = colony.getBounds().centre();
         var minRadius = ColonyBounds.SPAWN_RADIUS_H;
         var maxRadius = ColonyBounds.RADIUS_H - 4;
 
-        for (var attempt = 0; attempt < 16; attempt++) {
+        for (var attempt = 0; attempt < 32; attempt++) {
             var angle = rng.nextDouble() * Math.PI * 2;
             var radius = minRadius + rng.nextDouble() * (maxRadius - minRadius);
             var x = centre.getX() + (int) Math.round(Math.cos(angle) * radius);
@@ -133,6 +158,9 @@ public final class ColonySpawner {
             var y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
             var pos = new BlockPos(x, y, z);
             var below = pos.below();
+
+            if (!colony.getHive().isSolidGround(pos, HEAVY_SPAWN_MARGIN))
+                continue;
 
             if (!level.getFluidState(pos).isEmpty() || !level.getFluidState(below).isEmpty())
                 continue;

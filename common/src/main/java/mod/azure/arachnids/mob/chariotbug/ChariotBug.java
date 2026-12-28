@@ -18,10 +18,10 @@ import org.jetbrains.annotations.NotNull;
 import mod.azure.arachnids.CommonMod;
 import mod.azure.arachnids.ai.core.MobBrainRuntime;
 import mod.azure.arachnids.ai.group.SquadRegistry;
-import mod.azure.arachnids.ai.transport.BrainBugCarrySystem;
 import mod.azure.arachnids.ai.util.NearestHostileTargetSelector;
 import mod.azure.arachnids.ai.util.TargetingSystem;
 import mod.azure.arachnids.colony.ColonyManager;
+import mod.azure.arachnids.colony.hive.PassageSense;
 import mod.azure.arachnids.mob.brainbug.BrainBug;
 import mod.azure.arachnids.registry.SoundRegistry;
 import mod.azure.arachnids.util.MobUtils;
@@ -33,6 +33,8 @@ public class ChariotBug extends PathfinderMob {
     public final ChariotBugAnimationDispatcher animationDispatcher;
 
     private final MoveAnalysis moveAnalysis;
+
+    private final PassageSense passageSense = new PassageSense(this);
 
     public ChariotBug(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
@@ -119,10 +121,7 @@ public class ChariotBug extends PathfinderMob {
 
     @Override
     protected void doPush(@NotNull Entity entity) {
-        if (
-            entity instanceof BrainBug brain
-                && !BrainBugCarrySystem.get().canMoveCarried(brain)
-        ) {
+        if (entity instanceof BrainBug || passageSense.squeezesPast(entity)) {
             return;
         }
 

@@ -2,6 +2,7 @@ package mod.azure.arachnids.mob.tankerbug;
 
 import net.minecraft.world.entity.LivingEntity;
 
+import mod.azure.arachnids.ai.actions.tanker.TankerBurrowAction;
 import mod.azure.arachnids.ai.actions.tanker.TankerFlameAttackAction;
 import mod.azure.arachnids.ai.actions.tanker.TankerStompAction;
 import mod.azure.arachnids.ai.core.AiKeys;
@@ -27,6 +28,8 @@ public final class TankerBugTree {
             0.35F,
             5
         );
+
+        var burrow = new TankerBurrowAction(6);
 
         var hold = new HoldFacingAction<TankerBug>(() -> TankerBug.config().turnSpeed, 10, 15);
 
@@ -57,7 +60,7 @@ public final class TankerBugTree {
                 blackboard.remove(AiKeys.TARGET);
                 bug.setTarget(null);
                 bug.setAggressive(false);
-                return BehaviorResult.run(wander, 5);
+                return bug.wantsToBurrow() ? BehaviorResult.run(burrow, 6) : BehaviorResult.run(wander, 5);
             }
 
             bug.setTarget(target);

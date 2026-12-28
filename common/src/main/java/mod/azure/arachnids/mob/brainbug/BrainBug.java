@@ -25,7 +25,6 @@ import mod.azure.arachnids.ai.util.NearestHostileTargetSelector;
 import mod.azure.arachnids.ai.util.TargetingSystem;
 import mod.azure.arachnids.colony.ColonyManager;
 import mod.azure.arachnids.mob.ArachnidHitboxes;
-import mod.azure.arachnids.mob.chariotbug.ChariotBug;
 import mod.azure.arachnids.registry.SoundRegistry;
 import mod.azure.arachnids.util.MobUtils;
 import mod.azure.arachnids.util.ModTags;
@@ -63,6 +62,11 @@ public class BrainBug extends PathfinderMob implements AzHitboxHolder {
     }
 
     @Override
+    public float maxUpStep() {
+        return 1.1F;
+    }
+
+    @Override
     protected void tickDeath() {
         ++this.deathTime;
         if (this.deathTime >= 40 && !this.level().isClientSide() && !this.isRemoved()) {
@@ -84,6 +88,7 @@ public class BrainBug extends PathfinderMob implements AzHitboxHolder {
                 colonyRegistered = true;
             }
             brainRuntime.tick();
+            BrainBugCarrySystem.get().tickRelocation(this);
 
             if (this.isOnFire() && this.tickCount % 2 == 0) {
                 MobUtils.spawnFireParticles(this, (ServerLevel) this.level());
@@ -133,9 +138,6 @@ public class BrainBug extends PathfinderMob implements AzHitboxHolder {
 
     @Override
     protected void doPush(@NotNull Entity entity) {
-        if (entity instanceof ChariotBug && !BrainBugCarrySystem.get().canMoveCarried(this)) {
-            return;
-        }
         if (entity.getType().is(ModTags.ARACHNIDS)) {
             return;
         }

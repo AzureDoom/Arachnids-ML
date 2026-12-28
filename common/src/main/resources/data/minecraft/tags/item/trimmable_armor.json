@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "arachnids:mi_helmet",
+    "arachnids:mi_chestplate",
+    "arachnids:mi_leggings",
+    "arachnids:mi_boots"
+  ]
+}

@@ -92,6 +92,18 @@ public class SoundRegistry {
 
     public static Supplier<SoundEvent> SCORPION_MOVING = registerSound("arachnids.scorpion_moving");
 
+    public static Supplier<SoundEvent> MORITA_MK1_FIRE = registerSound("arachnids.morita_mk1_fire");
+
+    public static Supplier<SoundEvent> MORITA_MK2_FIRE = registerSound("arachnids.morita_mk2_fire");
+
+    public static Supplier<SoundEvent> CLIP_RELOAD = registerSound("arachnids.clip_reload");
+
+    public static Supplier<SoundEvent> FLARE_FIRE = registerSound("arachnids.flare_fire");
+
+    public static Supplier<SoundEvent> M55_FIRE = registerSound("arachnids.m55_fire");
+
+    public static Supplier<SoundEvent> M55_RELOAD = registerSound("arachnids.m55_reload");
+
     static Supplier<SoundEvent> registerSound(String soundName) {
         return ArachnidsServices.COMMON_REGISTRY.register(
             BuiltInRegistries.SOUND_EVENT,

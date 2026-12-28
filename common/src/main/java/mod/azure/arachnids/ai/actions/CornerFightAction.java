@@ -6,6 +6,7 @@ import net.minecraft.world.entity.Mob;
 import java.util.function.Consumer;
 
 import mod.azure.arachnids.ai.core.*;
+import mod.azure.arachnids.ai.util.TargetingUtils;
 
 public final class CornerFightAction<E extends Mob> implements Action<E> {
 
@@ -75,7 +76,7 @@ public final class CornerFightAction<E extends Mob> implements Action<E> {
         mob.getLookControl().setLookAt(threat, 30.0F, 30.0F);
 
         if (age == damageTick) {
-            if (mob.getBoundingBox().inflate(HIT_INFLATE).intersects(threat.getBoundingBox())) {
+            if (TargetingUtils.reachBox(mob).inflate(HIT_INFLATE).intersects(threat.getBoundingBox())) {
                 mob.doHurtTarget(threat);
 
                 if (!threat.isAlive()) {

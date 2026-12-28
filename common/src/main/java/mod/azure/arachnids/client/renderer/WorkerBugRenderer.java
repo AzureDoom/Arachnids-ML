@@ -8,6 +8,7 @@ import net.minecraft.resources.ResourceLocation;
 
 import mod.azure.arachnids.CommonMod;
 import mod.azure.arachnids.client.animator.WorkerAnimator;
+import mod.azure.arachnids.client.model.SurfaceCrawlModelRenderer;
 import mod.azure.arachnids.mob.worker.WorkerBug;
 
 public class WorkerBugRenderer extends AzEntityRenderer<WorkerBug> {
@@ -24,10 +25,11 @@ public class WorkerBugRenderer extends AzEntityRenderer<WorkerBug> {
 
                     return contextPipeline;
                 })
+                .setModelRenderer(SurfaceCrawlModelRenderer::new)
                 .setAnimatorProvider(WorkerAnimator::new)
                 .setDeathMaxRotation(0F)
                 .setShadowRadius(1.5F)
-                .setScale(1.25F)
+                .setScale(SurfaceCrawlModelRenderer.MODEL_SCALE)
                 .setRenderType(RenderType.entityTranslucent(TEXTURE))
                 .build(),
             context

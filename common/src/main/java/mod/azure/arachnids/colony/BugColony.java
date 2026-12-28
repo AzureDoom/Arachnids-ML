@@ -21,6 +21,8 @@ import java.util.*;
 import mod.azure.arachnids.CommonMod;
 import mod.azure.arachnids.ai.group.SquadRegistry;
 import mod.azure.arachnids.ai.group.TacticalRole;
+import mod.azure.arachnids.ai.transport.BrainBugCarrySystem;
+import mod.azure.arachnids.colony.hive.ColonyHive;
 import mod.azure.arachnids.mob.brainbug.BrainBug;
 import mod.azure.arachnids.mob.chariotbug.ChariotBug;
 import mod.azure.arachnids.mob.heavy.HeavyArachnid;
@@ -41,6 +43,10 @@ public final class BugColony {
 
     public static final int MAX_CHARIOTS = 4;
 
+    private static final int TICK_STEP = 20;
+
+    private static final int RELOCATION_TIMEOUT_TICKS = 2400;
+
     private long colonyTicks = 0;
 
     private final BrainBug brain;
@@ -55,11 +61,11 @@ public final class BugColony {
 
     private final ColonySpawner spawner = new ColonySpawner();
 
-    private final ColonyTunnelDigger tunnelDigger = new ColonyTunnelDigger();
-
     private final ColonyBlockStore blockStore = new ColonyBlockStore();
 
-    private final ColonyDomeBuilder domeBuilder = new ColonyDomeBuilder();
+    private final ColonyHive hive = new ColonyHive();
+
+    private int relocationTicks = 0;
 
     private ColonyState state = ColonyState.PEACEFUL;
 
@@ -111,29 +117,29 @@ public final class BugColony {
 
     private void doInitialSpawn(ServerLevel level) {
         for (var i = 0; i < MAX_CHARIOTS && !isAtActiveCap(); i++) {
-            var c = spawner.trySpawnChariot(level, bounds, brain, rng);
+            var c = spawner.trySpawnChariot(level, this, rng);
             if (c != null)
                 registerChariot(c);
             else
                 virtualPop.regenChariot(1);
         }
         for (var i = 0; i < MAX_WORKERS && !isAtActiveCap(); i++) {
-            var w = spawner.trySpawnWorker(level, bounds, brain, rng);
+            var w = spawner.trySpawnWorker(level, this, rng);
             if (w != null)
                 registerWorker(w);
             else
                 virtualPop.regenWorker(1);
         }
         for (var i = 0; i < MAX_WARRIORS && !isAtActiveCap(); i++) {
-            var wa = spawner.trySpawnWarrior(level, bounds, brain, rng);
+            var wa = spawner.trySpawnWarrior(level, this, rng);
             if (wa != null)
                 registerWarrior(wa);
             else
                 virtualPop.regenWarrior(1);
         }
-        if (isAboveGround()) {
+        if (hasSurfaceAccess()) {
             for (var i = 0; i < MAX_HOPPERS && !isAtActiveCap(); i++) {
-                var h = spawner.trySpawnHopper(level, bounds, brain, rng);
+                var h = spawner.trySpawnHopper(level, this, rng);
                 if (h != null)
                     registerHopper(h);
                 else
@@ -144,21 +150,21 @@ public final class BugColony {
         var colonyConfig = CommonMod.getConfig().colonyConfigs;
 
         for (var i = 0; i < Math.min(colonyConfig.colonyInitialTankers, maxTankers()); i++) {
-            var t = spawner.trySpawnTanker(level, bounds, brain, rng);
+            var t = spawner.trySpawnTanker(level, this, rng);
             if (t != null)
                 registerTanker(t);
             else
                 virtualPop.regenTanker(1);
         }
         for (var i = 0; i < Math.min(colonyConfig.colonyInitialPlasmaBugs, maxPlasmas()); i++) {
-            var p = spawner.trySpawnPlasma(level, bounds, brain, rng);
+            var p = spawner.trySpawnPlasma(level, this, rng);
             if (p != null)
                 registerPlasma(p);
             else
                 virtualPop.regenPlasma(1);
         }
         for (var i = 0; i < Math.min(colonyConfig.colonyInitialScorpions, maxScorpions()); i++) {
-            var sc = spawner.trySpawnScorpion(level, bounds, brain, rng);
+            var sc = spawner.trySpawnScorpion(level, this, rng);
             if (sc != null)
                 registerScorpion(sc);
             else
@@ -196,6 +202,9 @@ public final class BugColony {
         }
 
         bounds.updateCentre(brain.blockPosition());
+        bounds.updateSurface(
+            level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, brain.getBlockX(), brain.getBlockZ())
+        );
 
         colonyTicks++;
 
@@ -211,7 +220,8 @@ public final class BugColony {
 
         tickRegen(level);
 
-        tickConstruction(level);
+        hive.tick(level, brain.blockPosition(), activeWorkers.size(), blockStore);
+        tickRelocation();
 
         if (colonyTicks % 3 == 0) {
             despawnFarMembers(level);
@@ -221,11 +231,50 @@ public final class BugColony {
         tickBossBar(level);
     }
 
-    private void tickConstruction(ServerLevel level) {
-        tunnelDigger.plan(level, bounds.centre(), rng);
+    private void tickRelocation() {
+        var carrySystem = BrainBugCarrySystem.get();
 
-        if (isAboveGround()) {
-            domeBuilder.plan(level, bounds.centre());
+        if (!hive.isChamberReady()) {
+            return;
+        }
+
+        if (carrySystem.isUnderAttack(brain)) {
+            return;
+        }
+
+        if (carrySystem.isRelocating(brain)) {
+            relocationTicks += TICK_STEP;
+
+            if (relocationTicks > RELOCATION_TIMEOUT_TICKS) {
+                settleBrain();
+            }
+
+            return;
+        }
+
+        relocationTicks = 0;
+
+        if (hive.isAtHome(brain.blockPosition())) {
+            hive.setBrainHome();
+            return;
+        }
+
+        carrySystem.beginRelocation(brain, hive.routeToThrone(brain.blockPosition()));
+    }
+
+    private void settleBrain() {
+        var throne = hive.getThrone();
+        relocationTicks = 0;
+        BrainBugCarrySystem.get().endRelocation(brain);
+
+        if (throne != null) {
+            brain.moveTo(
+                throne.getX() + 0.5D,
+                throne.getY(),
+                throne.getZ() + 0.5D,
+                brain.getYRot(),
+                brain.getXRot()
+            );
         }
     }
 
@@ -316,16 +365,12 @@ public final class BugColony {
         return warriorDirective;
     }
 
-    public ColonyTunnelDigger getTunnelDigger() {
-        return tunnelDigger;
+    public ColonyHive getHive() {
+        return hive;
     }
 
     public ColonyBlockStore getBlockStore() {
         return blockStore;
-    }
-
-    public ColonyDomeBuilder getDomeBuilder() {
-        return domeBuilder;
     }
 
     public int activeWorkerCount() {
@@ -415,13 +460,13 @@ public final class BugColony {
         if (result.isEmpty())
             return;
 
-        var aboveGround = isAboveGround();
+        var aboveGround = hasSurfaceAccess();
         var playerNearby = isPlayerNear(level);
 
         var wantChariots = (MAX_CHARIOTS - activeChariots.size()) - virtualPop.getVirtualChariots();
         for (var i = 0; i < result.chariots() && wantChariots > 0 && !isAtActiveCap(); i++, wantChariots--) {
             if (playerNearby) {
-                var w = spawner.trySpawnChariot(level, bounds, brain, rng);
+                var w = spawner.trySpawnChariot(level, this, rng);
                 if (w != null)
                     registerChariot(w);
             } else
@@ -431,7 +476,7 @@ public final class BugColony {
         var wantWorkers = (MAX_WORKERS - activeWorkers.size()) - virtualPop.getVirtualWorkers();
         for (var i = 0; i < result.workers() && wantWorkers > 0 && !isAtActiveCap(); i++, wantWorkers--) {
             if (playerNearby) {
-                var w = spawner.trySpawnWorker(level, bounds, brain, rng);
+                var w = spawner.trySpawnWorker(level, this, rng);
                 if (w != null)
                     registerWorker(w);
             } else
@@ -441,7 +486,7 @@ public final class BugColony {
         int wantWarriors = (MAX_WARRIORS - activeWarriors.size()) - virtualPop.getVirtualWarriors();
         for (var i = 0; i < result.warriors() && wantWarriors > 0 && !isAtActiveCap(); i++, wantWarriors--) {
             if (playerNearby) {
-                var wa = spawner.trySpawnWarrior(level, bounds, brain, rng);
+                var wa = spawner.trySpawnWarrior(level, this, rng);
                 if (wa != null)
                     registerWarrior(wa);
             } else
@@ -452,7 +497,7 @@ public final class BugColony {
             var wantHoppers = (MAX_HOPPERS - activeHoppers.size()) - virtualPop.getVirtualHoppers();
             for (var i = 0; i < result.hoppers() && wantHoppers > 0 && !isAtActiveCap(); i++, wantHoppers--) {
                 if (playerNearby) {
-                    var h = spawner.trySpawnHopper(level, bounds, brain, rng);
+                    var h = spawner.trySpawnHopper(level, this, rng);
                     if (h != null)
                         registerHopper(h);
                 } else
@@ -475,21 +520,21 @@ public final class BugColony {
             return;
 
         if (activeTankers.size() < maxTankers() && virtualPop.takeVirtualTanker()) {
-            var t = spawner.trySpawnTanker(level, bounds, brain, rng);
+            var t = spawner.trySpawnTanker(level, this, rng);
             if (t != null)
                 registerTanker(t);
             else
                 virtualPop.regenTanker(1);
         }
         if (activePlasmas.size() < maxPlasmas() && virtualPop.takeVirtualPlasma()) {
-            var p = spawner.trySpawnPlasma(level, bounds, brain, rng);
+            var p = spawner.trySpawnPlasma(level, this, rng);
             if (p != null)
                 registerPlasma(p);
             else
                 virtualPop.regenPlasma(1);
         }
         if (activeScorpions.size() < maxScorpions() && virtualPop.takeVirtualScorpion()) {
-            var sc = spawner.trySpawnScorpion(level, bounds, brain, rng);
+            var sc = spawner.trySpawnScorpion(level, this, rng);
             if (sc != null)
                 registerScorpion(sc);
             else
@@ -579,6 +624,10 @@ public final class BugColony {
                 brain.getBlockZ()
             );
         return brain.getBlockY() >= surfY - 2;
+    }
+
+    private boolean hasSurfaceAccess() {
+        return isAboveGround() || !hive.openMouths().isEmpty();
     }
 
     private boolean isBrainProtected() {
@@ -681,7 +730,7 @@ public final class BugColony {
         tag.put("Regen", regen.save());
         tag.put("Threats", threatEval.save());
         tag.put("BlockStore", blockStore.save());
-        tag.put("DomeBuilder", domeBuilder.save());
+        tag.put("Hive", hive.save());
 
         return tag;
     }
@@ -723,8 +772,8 @@ public final class BugColony {
         if (tag.contains("BlockStore", Tag.TAG_COMPOUND))
             colony.blockStore.load(tag.getCompound("BlockStore"));
 
-        if (tag.contains("DomeBuilder", Tag.TAG_COMPOUND))
-            colony.domeBuilder.load(tag.getCompound("DomeBuilder"));
+        if (tag.contains("Hive", Tag.TAG_COMPOUND))
+            colony.hive.load(tag.getCompound("Hive"));
 
         colony.updateBossBar();
         return colony;

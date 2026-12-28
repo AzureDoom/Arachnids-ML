@@ -6,9 +6,11 @@ import net.minecraft.world.entity.ambient.Bat;
 import net.minecraft.world.entity.animal.WaterAnimal;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
 
 import java.util.function.Predicate;
 
+import mod.azure.arachnids.ai.crawl.SurfaceCrawl;
 import mod.azure.arachnids.util.ModTags;
 
 public final class TargetingUtils {
@@ -49,8 +51,21 @@ public final class TargetingUtils {
         };
     }
 
+    public static AABB reachBox(Mob mob) {
+        var crawl = SurfaceCrawl.of(mob);
+
+        return crawl != null && crawl.isCompact()
+            ? AABB.ofSize(
+                mob.getBoundingBox().getCenter(),
+                crawl.getUprightDimensions().width(),
+                crawl.getUprightDimensions().height(),
+                crawl.getUprightDimensions().width()
+            )
+            : mob.getBoundingBox();
+    }
+
     public static boolean isInAttackRange(Mob mob, LivingEntity target, double reach) {
-        return mob.getBoundingBox()
+        return reachBox(mob)
             .inflate(reach)
             .intersects(target.getBoundingBox());
     }

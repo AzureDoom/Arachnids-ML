@@ -2,13 +2,13 @@ package mod.azure.arachnids.ai.actions.colony;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
 import mod.azure.arachnids.ai.core.*;
+import mod.azure.arachnids.mob.hopperbug.HopperBug;
 
-public class ColonyReturnAction<E extends PathfinderMob> implements Action<E> {
+public class ColonyReturnAction<E extends HopperBug> implements Action<E> {
 
     private final int priority;
 
@@ -21,6 +21,10 @@ public class ColonyReturnAction<E extends PathfinderMob> implements Action<E> {
     }
 
     public void setCentre(BlockPos centre) {
+        if (centre.equals(this.centre)) {
+            return;
+        }
+
         this.centre = centre;
         this.destination = null;
     }
@@ -58,7 +62,6 @@ public class ColonyReturnAction<E extends PathfinderMob> implements Action<E> {
             return ActionStatus.INTERRUPTED;
 
         var dx = destination.x - mob.getX();
-        var dy = destination.y - mob.getY();
         var dz = destination.z - mob.getZ();
 
         var horizSq = dx * dx + dz * dz;
@@ -66,25 +69,13 @@ public class ColonyReturnAction<E extends PathfinderMob> implements Action<E> {
             return ActionStatus.SUCCESS;
         }
 
-        var horizLen = Math.sqrt(horizSq);
-        var velX = (dx / horizLen) * 0.52D;
-        var velZ = (dz / horizLen) * 0.52D;
-        var velY = Math.clamp(dy * 0.4D, -0.52D, 0.52D);
-
-        mob.setDeltaMovement(velX, velY, velZ);
-        mob.hasImpulse = true;
-
-        var yaw = (float) (Math.atan2(dz, dx) * (180.0D / Math.PI)) - 90.0F;
-        mob.setYRot(yaw);
-        mob.yBodyRot = yaw;
-        mob.yHeadRot = yaw;
+        mob.getFlight().cruise(mob, destination, 0.52D, 0.06D);
 
         return ActionStatus.RUNNING;
     }
 
     @Override
     public void stop(E mob, Blackboard blackboard, ActionStatus reason) {
-        mob.setXRot(0);
         destination = null;
     }
 

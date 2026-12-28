@@ -4,8 +4,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 
@@ -16,6 +16,8 @@ public final class MovementUtils {
     private static final double DEFAULT_LOOK_AHEAD = 1.25D;
 
     private static final int[] STEER_ANGLES = { 30, -30, 60, -60, 90, -90, 120, -120, 150, -150 };
+
+    private static final int MAX_SAFE_RISE = 2;
 
     private MovementUtils() {}
 
@@ -41,11 +43,27 @@ public final class MovementUtils {
         return false;
     }
 
+    private static @Nullable BlockPos stepOnto(Level level, BlockPos feetPos, int maxRise) {
+        for (var rise = 0; rise <= maxRise; rise++) {
+            var pos = feetPos.above(rise);
+
+            if (
+                level.getBlockState(pos).getCollisionShape(level, pos).isEmpty()
+                    && level.getBlockState(pos.above()).getCollisionShape(level, pos.above()).isEmpty()
+            ) {
+                return pos;
+            }
+        }
+
+        return null;
+    }
+
     public static boolean isSafeAhead(Mob mob, Vec3 forward, double distance) {
         var level = mob.level();
         var feetY = mob.getBoundingBox().minY;
         var side = new Vec3(-forward.z, 0.0D, forward.x);
         var halfW = (mob.getBbWidth() / 2.0D) + 0.15D;
+        var maxRise = Math.min(MAX_SAFE_RISE, (int) mob.maxUpStep());
 
         for (var d = 0.25D; d <= distance; d += 0.25D) {
             var center = mob.position().add(forward.scale(d));
@@ -53,7 +71,11 @@ public final class MovementUtils {
             for (var s = -halfW; s <= halfW; s += halfW / 2.0D) {
                 var sample = center.add(side.scale(s));
 
-                var feetPos = BlockPos.containing(sample.x, feetY, sample.z);
+                var feetPos = stepOnto(level, BlockPos.containing(sample.x, feetY, sample.z), maxRise);
+
+                if (feetPos == null)
+                    return false;
+
                 var groundPos = feetPos.below();
                 var headPos = feetPos.above();
 
@@ -61,12 +83,6 @@ public final class MovementUtils {
                     return false;
 
                 if (!isSafeBlock(level, headPos))
-                    return false;
-
-                if (!level.getBlockState(feetPos).getCollisionShape(level, feetPos).isEmpty())
-                    return false;
-
-                if (!level.getBlockState(headPos).getCollisionShape(level, headPos).isEmpty())
                     return false;
 
                 if (!hasGroundWithinDrop(level, feetPos, 9))
@@ -243,110 +259,5 @@ public final class MovementUtils {
 
     public static boolean hasNearbyDangerEntity(Mob mob) {
         return getDangerEntityRepulsion(mob).lengthSqr() > 0.0001D;
-    }
-
-    public static boolean canWallCrawl(Mob mob) {
-        return !mob.isInWater() && !mob.isVehicle();
-    }
-
-    public static boolean isClimbable(Level level, int x, int y, int z, boolean generous) {
-        var reachBox = new AABB(x, y, z, x + 1, y + 1, z + 1)
-            .inflate(generous ? 1.5D : 0.5D);
-
-        return !level.noBlockCollision(null, reachBox);
-    }
-
-    public static boolean isClimbable(Level level, BlockPos pos, boolean generous) {
-        return isClimbable(level, pos.getX(), pos.getY(), pos.getZ(), generous);
-    }
-
-    public static boolean isSafeClimbNode(Level level, Mob mob, BlockPos feet) {
-        var head = feet.above();
-
-        if (!isSafeBlock(level, feet)) {
-            return false;
-        }
-
-        if (!isSafeBlock(level, head)) {
-            return false;
-        }
-
-        if (!level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()) {
-            return false;
-        }
-
-        if (!level.getBlockState(head).getCollisionShape(level, head).isEmpty()) {
-            return false;
-        }
-
-        return isClimbable(level, feet, false);
-    }
-
-    public static boolean needsWallCrawl(Mob mob, Vec3 wanted) {
-        if (!canWallCrawl(mob)) {
-            return false;
-        }
-
-        var center = BlockPos.containing(
-            mob.getBoundingBox().getCenter().x,
-            mob.getBoundingBox().getCenter().y,
-            mob.getBoundingBox().getCenter().z
-        );
-
-        if (!isClimbable(mob.level(), center, true)) {
-            return false;
-        }
-
-        var current = requiredMovementAt(mob, mob.blockPosition());
-        if (current == MovementType.CLIMB) {
-            return true;
-        }
-
-        var wantedBlock = BlockPos.containing(wanted.x, wanted.y, wanted.z);
-        var wantedType = requiredMovementAt(mob, wantedBlock);
-
-        if (wantedType == MovementType.CLIMB) {
-            return true;
-        }
-
-        return wantedBlock.equals(mob.blockPosition().above())
-            && wantedType == MovementType.JUMP;
-    }
-
-    public enum MovementType {
-        WALK,
-        JUMP,
-        CLIMB
-    }
-
-    public static MovementType requiredMovementAt(Mob mob, BlockPos pos) {
-        var below = pos.below();
-        var stateBelow = mob.level().getBlockState(below);
-
-        if (stateBelow.entityCanStandOn(mob.level(), below, mob)) {
-            return MovementType.WALK;
-        }
-
-        var twoBelow = below.below();
-        var stateTwoBelow = mob.level().getBlockState(twoBelow);
-
-        if (stateTwoBelow.entityCanStandOn(mob.level(), twoBelow, mob)) {
-            return MovementType.JUMP;
-        }
-
-        return MovementType.CLIMB;
-    }
-
-    public static Vec3 computeWallCrawlVelocity(Mob mob, Vec3 wanted, double speed) {
-        var center = mob.getBoundingBox().getCenter();
-        var offset = wanted.subtract(center);
-        var dist = offset.length();
-
-        if (dist < 0.1D) {
-            return Vec3.ZERO;
-        }
-
-        var clampedSpeed = Math.min(speed, dist);
-        return offset.normalize().scale(clampedSpeed);
     }
 }

@@ -6,6 +6,8 @@ public class ArachnidsServices {
 
     public static final CommonRegistry COMMON_REGISTRY = load(CommonRegistry.class);
 
+    public static final NetworkService NETWORK = load(NetworkService.class);
+
     private ArachnidsServices() {
         throw new UnsupportedOperationException();
     }

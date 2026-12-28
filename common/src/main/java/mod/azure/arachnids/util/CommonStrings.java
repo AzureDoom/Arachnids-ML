@@ -10,6 +10,8 @@ public record CommonStrings() {
 
     public static final String FLYING_ANIMATION_NAME = "flying";
 
+    public static final String DIVE_ANIMATION_NAME = "dive";
+
     public static final String WALK_ANIMATION_NAME = "walk";
 
     public static final String RUN_ANIMATION_NAME = "run";

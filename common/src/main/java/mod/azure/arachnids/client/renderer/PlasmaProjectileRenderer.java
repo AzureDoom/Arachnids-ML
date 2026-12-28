@@ -4,7 +4,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.TextureAtlas;
@@ -12,11 +11,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import org.jetbrains.annotations.NotNull;
 
+import mod.azure.arachnids.client.render.GlowQueue;
 import mod.azure.arachnids.entity.projectile.ArachnidPlasmaProjectile;
 
 public class PlasmaProjectileRenderer<T extends ArachnidPlasmaProjectile> extends EntityRenderer<T> {
-
-    private static final RenderType RENDER_TYPE = RenderType.lightning();
 
     private static final int SEGMENTS = 20;
 
@@ -27,15 +25,33 @@ public class PlasmaProjectileRenderer<T extends ArachnidPlasmaProjectile> extend
         { 0.24F, 230, 248, 255, 255, 0.06F, 4, 20F }, // white-hot core
     };
 
+    private static final float[][] PURPLE_LAYERS = {
+        { 0.75F, 70, 10, 150, 110, 0.22F, 5, -6F },
+        { 0.58F, 140, 40, 230, 160, 0.18F, 7, 9F },
+        { 0.42F, 200, 110, 255, 200, 0.12F, 6, -14F },
+        { 0.24F, 250, 230, 255, 255, 0.06F, 4, 20F },
+    };
+
     private final float size;
 
+    private final float[][] layers;
+
     public PlasmaProjectileRenderer(EntityRendererProvider.Context context, float size) {
+        this(context, size, LAYERS);
+    }
+
+    private PlasmaProjectileRenderer(EntityRendererProvider.Context context, float size, float[][] layers) {
         super(context);
         this.size = size;
+        this.layers = layers;
     }
 
     public static <T extends ArachnidPlasmaProjectile> EntityRendererProvider<T> sized(float size) {
         return context -> new PlasmaProjectileRenderer<>(context, size);
+    }
+
+    public static <T extends ArachnidPlasmaProjectile> EntityRendererProvider<T> purple(float size) {
+        return context -> new PlasmaProjectileRenderer<>(context, size, PURPLE_LAYERS);
     }
 
     @Override
@@ -50,21 +66,23 @@ public class PlasmaProjectileRenderer<T extends ArachnidPlasmaProjectile> extend
         var time = entity.tickCount + partialTick;
         var phase = (entity.getId() * 37) % 100 * 0.37F;
         var pulse = 1.0F + 0.1F * Mth.sin(time * 0.6F + phase);
-        var consumer = buffer.getBuffer(RENDER_TYPE);
 
         poseStack.pushPose();
         poseStack.scale(size * pulse, size * pulse, size * pulse);
         poseStack.mulPose(entityRenderDispatcher.cameraOrientation());
 
-        for (var layer : LAYERS) {
-            poseStack.pushPose();
-            poseStack.mulPose(Axis.ZP.rotationDegrees(time * layer[7] + phase * 40F));
-            flameDisc(consumer, poseStack.last(), layer, time + phase);
-            poseStack.popPose();
-        }
-
+        GlowQueue.add(poseStack, (consumer, glow) -> drawLayers(consumer, glow, time, phase));
         poseStack.popPose();
         super.render(entity, entityYaw, partialTick, poseStack, buffer, packedLight);
+    }
+
+    private void drawLayers(VertexConsumer consumer, PoseStack pose, float time, float phase) {
+        for (var layer : layers) {
+            pose.pushPose();
+            pose.mulPose(Axis.ZP.rotationDegrees(time * layer[7] + phase * 40F));
+            flameDisc(consumer, pose.last(), layer, time + phase);
+            pose.popPose();
+        }
     }
 
     private static void flameDisc(VertexConsumer consumer, PoseStack.Pose pose, float[] layer, float time) {

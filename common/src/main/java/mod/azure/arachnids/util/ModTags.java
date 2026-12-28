@@ -16,6 +16,21 @@ public record ModTags() {
         CommonMod.modResource("weak_blocks")
     );
 
+    public static final TagKey<Block> HIVE_DIGGABLE = TagKey.create(
+        Registries.BLOCK,
+        CommonMod.modResource("hive_diggable")
+    );
+
+    public static final TagKey<Block> HIVE_WALLS = TagKey.create(
+        Registries.BLOCK,
+        CommonMod.modResource("hive_walls")
+    );
+
+    public static final TagKey<Block> HIVE_FLOORS = TagKey.create(
+        Registries.BLOCK,
+        CommonMod.modResource("hive_floors")
+    );
+
     public static final TagKey<Block> DANGER_BLOCKS = TagKey.create(
         Registries.BLOCK,
         CommonMod.modResource("danger_blocks")

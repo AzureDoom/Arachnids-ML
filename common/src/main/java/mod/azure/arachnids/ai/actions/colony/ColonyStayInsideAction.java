@@ -7,12 +7,17 @@ import mod.azure.arachnids.ai.core.ActionStatus;
 import mod.azure.arachnids.ai.core.Blackboard;
 import mod.azure.arachnids.ai.core.Cooldowns;
 import mod.azure.arachnids.colony.ColonyManager;
+import mod.azure.arachnids.colony.hive.HiveTravel;
 
 public class ColonyStayInsideAction<E extends PathfinderMob> implements Action<E> {
 
     private final int priority;
 
-    private static final double RETURN_SPEED = 0.28D;
+    private static final double RETURN_SPEED = 0.2D;
+
+    private static final double ARRIVAL_RANGE = 3.0D;
+
+    private final HiveTravel travel = new HiveTravel();
 
     public ColonyStayInsideAction(int priority) {
         this.priority = priority;
@@ -28,17 +33,19 @@ public class ColonyStayInsideAction<E extends PathfinderMob> implements Action<E
             return ActionStatus.FAILURE;
 
         if (colony.getBounds().isInsideTerritory(mob.blockPosition())) {
-            mob.getNavigation().stop();
             return ActionStatus.FAILURE;
         }
 
         var centre = colony.getBounds().centre();
-        mob.getNavigation().moveTo(centre.getX() + 0.5, centre.getY(), centre.getZ() + 0.5, RETURN_SPEED);
-        return ActionStatus.RUNNING;
+        var status = travel.moveTo(mob, colony.getHive(), centre, ARRIVAL_RANGE, RETURN_SPEED);
+        return status == HiveTravel.Status.STUCK ? ActionStatus.FAILURE : ActionStatus.RUNNING;
     }
 
     @Override
-    public void stop(E mob, Blackboard blackboard, ActionStatus reason) {}
+    public void stop(E mob, Blackboard blackboard, ActionStatus reason) {
+        travel.reset();
+        mob.getNavigation().stop();
+    }
 
     @Override
     public boolean isInterruptible() {

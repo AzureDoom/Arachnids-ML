@@ -1,16 +1,18 @@
 package mod.azure.arachnids.mob.warriorbug;
 
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 
 import mod.azure.arachnids.ai.actions.*;
 import mod.azure.arachnids.ai.actions.colony.ColonyPatrolAction;
+import mod.azure.arachnids.ai.actions.colony.HiveSallyAction;
 import mod.azure.arachnids.ai.core.AiKeys;
 import mod.azure.arachnids.ai.core.BehaviorNode;
 import mod.azure.arachnids.ai.core.BehaviorResult;
+import mod.azure.arachnids.ai.crawl.SurfaceCrawl;
 import mod.azure.arachnids.ai.group.SimpleBugTacticalCoordinator;
 import mod.azure.arachnids.ai.group.SquadRegistry;
 import mod.azure.arachnids.ai.group.TacticalRole;
-import mod.azure.arachnids.ai.util.CrawlingManager;
 import mod.azure.arachnids.ai.util.TargetingUtils;
 import mod.azure.arachnids.colony.ColonyManager;
 import mod.azure.arachnids.colony.ColonyState;
@@ -32,7 +34,9 @@ public class WarriorBugTree {
             120
         );
 
-        var patrol = new ColonyPatrolAction<>(30);
+        var patrol = new ColonyPatrolAction<WarriorBug>(0.16D, 0.3F, 30);
+
+        var sally = new HiveSallyAction<>(0.36D, 92);
 
         var moveToTargetFast = new MoveToTargetAction<WarriorBug>(
             2.5D,
@@ -46,17 +50,9 @@ public class WarriorBugTree {
             20
         );
 
-        var crawlToTargetFast = new CrawlToTargetAction<WarriorBug>(
-            2.5D,
-            0.42D,
-            20
-        );
+        var crawlToTargetFast = SurfaceCrawlAction.<WarriorBug>toTarget(2.5D, 0.42D, 91);
 
-        var crawlToTargetCombat = new CrawlToTargetAction<WarriorBug>(
-            2.5D,
-            0.38D,
-            20
-        );
+        var crawlToTargetCombat = SurfaceCrawlAction.<WarriorBug>toTarget(2.5D, 0.38D, 21);
 
         var retreatMove = new MoveToDestinationAction<WarriorBug>(
             0.5D,
@@ -98,45 +94,13 @@ public class WarriorBugTree {
             0.85D
         );
 
-        var crawlRetreatMove = new CrawlToDestinationAction<WarriorBug>(
-            0.5D,
-            0.55D,
-            30,
-            5.0D,
-            1.0D,
-            0.55D,
-            0.85D
-        );
+        var crawlRetreatMove = SurfaceCrawlAction.<WarriorBug>toDestination(0.5D, 0.55D, 31);
 
-        var crawlSupportMove = new CrawlToDestinationAction<WarriorBug>(
-            3.5D,
-            0.25D,
-            25,
-            5.0D,
-            1.0D,
-            0.55D,
-            0.85D
-        );
+        var crawlSupportMove = SurfaceCrawlAction.<WarriorBug>toDestination(3.5D, 0.25D, 26);
 
-        var crawlDestinationMove = new CrawlToDestinationAction<WarriorBug>(
-            2.5D,
-            0.38D,
-            25,
-            5.0D,
-            1.0D,
-            0.55D,
-            0.85D
-        );
+        var crawlDestinationMove = SurfaceCrawlAction.<WarriorBug>toDestination(2.5D, 0.38D, 26);
 
-        var crawlFlankerDestinationMove = new CrawlToDestinationAction<WarriorBug>(
-            2.5D,
-            0.46D,
-            25,
-            5.0D,
-            1.0D,
-            0.55D,
-            0.85D
-        );
+        var crawlFlankerDestinationMove = SurfaceCrawlAction.<WarriorBug>toDestination(2.5D, 0.46D, 26);
 
         var wander = new WanderAction<WarriorBug>(0.18D, 5, 8.0D, 40, 120);
 
@@ -222,8 +186,12 @@ public class WarriorBugTree {
 
                     blackboard.set(AiKeys.TARGET, directive);
 
-                    if (CrawlingManager.shouldUseWallCrawlingToTarget(bug, directive)) {
-                        return BehaviorResult.run(crawlToTargetFast, 90);
+                    if (HiveSallyAction.shouldUseTunnels(bug, colony, directive)) {
+                        return BehaviorResult.run(sally, 92);
+                    }
+
+                    if (SurfaceCrawl.shouldCrawlTo(bug, directive)) {
+                        return BehaviorResult.run(crawlToTargetFast, 91);
                     }
 
                     return BehaviorResult.run(moveToTargetFast, 90);
@@ -259,8 +227,8 @@ public class WarriorBugTree {
                 if (order.role() == TacticalRole.RETREATING && order.hasDestination()) {
                     blackboard.set(AiKeys.DESTINATION, order.destination());
 
-                    if (CrawlingManager.shouldUseWallCrawlingTo(bug, order.destination())) {
-                        return BehaviorResult.run(crawlRetreatMove, 30);
+                    if (SurfaceCrawl.shouldCrawlTo(bug, Vec3.atBottomCenterOf(order.destination()))) {
+                        return BehaviorResult.run(crawlRetreatMove, 31);
                     }
 
                     return BehaviorResult.run(retreatMove, 30);
@@ -287,8 +255,8 @@ public class WarriorBugTree {
                         ) {
                             blackboard.set(AiKeys.DESTINATION, order.destination());
 
-                            if (CrawlingManager.shouldUseWallCrawlingTo(bug, order.destination())) {
-                                return BehaviorResult.run(crawlSupportMove, 25);
+                            if (SurfaceCrawl.shouldCrawlTo(bug, Vec3.atBottomCenterOf(order.destination()))) {
+                                return BehaviorResult.run(crawlSupportMove, 26);
                             }
 
                             return BehaviorResult.run(supportMove, 25);
@@ -316,22 +284,22 @@ public class WarriorBugTree {
                         blackboard.set(AiKeys.DESTINATION, order.destination());
 
                         if (order.role() == TacticalRole.FLANKER) {
-                            if (CrawlingManager.shouldUseWallCrawlingTo(bug, order.destination())) {
-                                return BehaviorResult.run(crawlFlankerDestinationMove, 25);
+                            if (SurfaceCrawl.shouldCrawlTo(bug, Vec3.atBottomCenterOf(order.destination()))) {
+                                return BehaviorResult.run(crawlFlankerDestinationMove, 26);
                             }
 
                             return BehaviorResult.run(flankerDestinationMove, 25);
                         }
 
-                        if (CrawlingManager.shouldUseWallCrawlingTo(bug, order.destination())) {
-                            return BehaviorResult.run(crawlDestinationMove, 25);
+                        if (SurfaceCrawl.shouldCrawlTo(bug, Vec3.atBottomCenterOf(order.destination()))) {
+                            return BehaviorResult.run(crawlDestinationMove, 26);
                         }
 
                         return BehaviorResult.run(destinationMove, 25);
                     }
 
-                    if (CrawlingManager.shouldUseWallCrawlingTo(bug, target)) {
-                        return BehaviorResult.run(crawlToTargetCombat, 20);
+                    if (SurfaceCrawl.shouldCrawlTo(bug, target)) {
+                        return BehaviorResult.run(crawlToTargetCombat, 21);
                     }
 
                     return BehaviorResult.run(moveToTargetCombat, 20);
@@ -358,8 +326,8 @@ public class WarriorBugTree {
                     return BehaviorResult.run(normalAttack80, 80);
                 }
 
-                if (CrawlingManager.shouldUseWallCrawlingToTarget(bug, target)) {
-                    return BehaviorResult.run(crawlToTargetCombat, 20);
+                if (SurfaceCrawl.shouldCrawlTo(bug, target)) {
+                    return BehaviorResult.run(crawlToTargetCombat, 21);
                 }
 
                 return BehaviorResult.run(moveToTargetCombat, 20);

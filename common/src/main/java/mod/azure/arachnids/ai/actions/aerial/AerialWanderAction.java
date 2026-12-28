@@ -2,15 +2,19 @@ package mod.azure.arachnids.ai.actions.aerial;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.Vec3;
 
 import mod.azure.arachnids.ai.core.*;
 import mod.azure.arachnids.ai.util.AiDebugUtils;
+import mod.azure.arachnids.mob.hopperbug.HopperBug;
 
-public final class AerialWanderAction<E extends Mob> implements Action<E> {
+public final class AerialWanderAction<E extends HopperBug> implements Action<E> {
 
     private static final int DESTINATION_ATTEMPTS = 12;
+
+    private static final double ARRIVAL_RANGE_SQR = 25.0D;
+
+    private static final double ACCELERATION = 0.045D;
 
     private final double flightSpeed;
 
@@ -87,48 +91,18 @@ public final class AerialWanderAction<E extends Mob> implements Action<E> {
 
         var surfaceY = getSurfaceY(mob, mob.getX(), mob.getZ());
         var absoluteCeiling = surfaceY + maxAltAboveSurface;
-        if (mob.getY() > absoluteCeiling + 1.0) {
-            destination = new Vec3(
-                mob.getX() + (mob.getRandom().nextDouble() * 2 - 1) * 4,
-                surfaceY + minAltAboveSurface,
-                mob.getZ() + (mob.getRandom().nextDouble() * 2 - 1) * 4
-            );
+        if (mob.getY() > absoluteCeiling + 1.0 && destination.y > absoluteCeiling) {
+            destination = pickDestination(mob);
         }
 
         var delta = destination.subtract(mob.position());
         var distSqr = delta.lengthSqr();
 
-        if (distSqr < 1.5D || age >= duration) {
-            slowDown(mob);
+        if (distSqr < ARRIVAL_RANGE_SQR || age >= duration) {
             return ActionStatus.SUCCESS;
         }
 
-        var dx = delta.x;
-        var dy = delta.y;
-        var dz = delta.z;
-        var horizLen = Math.sqrt(dx * dx + dz * dz);
-
-        double velX = 0, velZ = 0;
-        if (horizLen > 0.1D) {
-            velX = (dx / horizLen) * flightSpeed;
-            velZ = (dz / horizLen) * flightSpeed;
-        }
-
-        var maxVert = flightSpeed;
-        var velY = Math.clamp(dy * 0.5D, -maxVert, maxVert);
-
-        mob.setDeltaMovement(velX, velY, velZ);
-        mob.hasImpulse = true;
-
-        if (horizLen > 0.1D) {
-            float yaw = (float) (Math.atan2(dz, dx) * (180.0D / Math.PI)) - 90.0F;
-            mob.setYRot(yaw);
-            mob.yBodyRot = yaw;
-            mob.yHeadRot = yaw;
-        }
-
-        float targetPitch = velY > 0.05D ? -15.0F : (velY < -0.05D ? 10.0F : 0.0F);
-        mob.setXRot(mob.getXRot() + (targetPitch - mob.getXRot()) * 0.1F);
+        mob.getFlight().cruise(mob, destination, flightSpeed, ACCELERATION);
 
         AiDebugUtils.sendParticlePath(
             mob,
@@ -139,10 +113,7 @@ public final class AerialWanderAction<E extends Mob> implements Action<E> {
     }
 
     @Override
-    public void stop(E mob, Blackboard blackboard, ActionStatus reason) {
-        slowDown(mob);
-        mob.setXRot(0);
-    }
+    public void stop(E mob, Blackboard blackboard, ActionStatus reason) {}
 
     @Override
     public boolean isInterruptible() {
@@ -190,10 +161,5 @@ public final class AerialWanderAction<E extends Mob> implements Action<E> {
                 (int) Math.floor(x),
                 (int) Math.floor(z)
             );
-    }
-
-    private void slowDown(E mob) {
-        Vec3 vel = mob.getDeltaMovement();
-        mob.setDeltaMovement(vel.x * 0.4D, vel.y * 0.6D, vel.z * 0.4D);
     }
 }

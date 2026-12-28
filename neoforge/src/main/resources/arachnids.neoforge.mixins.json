@@ -7,9 +7,17 @@
     "defaultRequire": 1
   },
   "mixins": [
-    "MixinEntityTypeBuilder_SilenceDataFixerError"
+    "MixinEntityTypeBuilder_SilenceDataFixerError",
+    "MixinLivingEntity_ArmorPenetration"
   ],
   "client": [
-    "client.MixinCamera_ScreenShake"
+    "client.MixinAbstractClientPlayer_WeaponZoom",
+    "client.MixinCamera_ScreenShake",
+    "client.MixinGameRenderer_WeaponRecoil",
+    "client.MixinGui_WeaponHud",
+    "client.MixinItemInHandRenderer_WeaponHold",
+    "client.MixinLocalPlayer_WeaponAim",
+    "client.MixinMinecraft_WeaponAttack",
+    "client.MixinPlayerRenderer_WeaponPose"
   ]
 }

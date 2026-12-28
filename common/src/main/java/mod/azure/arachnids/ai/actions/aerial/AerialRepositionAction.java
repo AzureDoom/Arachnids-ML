@@ -1,46 +1,56 @@
 package mod.azure.arachnids.ai.actions.aerial;
 
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.Vec3;
 
 import mod.azure.arachnids.ai.core.*;
 import mod.azure.arachnids.ai.util.AiDebugUtils;
+import mod.azure.arachnids.mob.hopperbug.HopperBug;
 
-public final class AerialRepositionAction<E extends Mob> implements Action<E> {
+public final class AerialRepositionAction<E extends HopperBug> implements Action<E> {
 
-    private static final double ORBIT_SPEED_FRACTION = 0.65D;
+    private static final float LEAD_ANGLE = 0.7F;
 
-    private static final double ALTITUDE_HOLD_DAMP = 0.3D;
+    private static final double ACCELERATION = 0.075D;
+
+    private final String cooldownKey;
 
     private final double flightSpeed;
 
-    private final double cruiseAltitude;
+    private final double orbitRadius;
 
-    private final double climbRate;
+    private final double cruiseAltitude;
 
     private final int priority;
 
-    private int orbitSign;
+    private int orbitSign = 1;
 
     public AerialRepositionAction(
+        String cooldownKey,
         double flightSpeed,
+        double orbitRadius,
         double cruiseAltitude,
-        double climbRate,
         int priority
     ) {
+        this.cooldownKey = cooldownKey;
         this.flightSpeed = flightSpeed;
+        this.orbitRadius = orbitRadius;
         this.cruiseAltitude = cruiseAltitude;
-        this.climbRate = climbRate;
         this.priority = priority;
     }
 
     @Override
     public void start(E mob, Blackboard blackboard, Cooldowns cooldowns) {
         mob.getNavigation().stop();
-        orbitSign = mob.getRandom().nextBoolean() ? 1 : -1;
-        var targetY = getTargetY(mob, blackboard);
-        blackboard.set(AiKeys.HOPPER_CRUISE_ALTITUDE, targetY + cruiseAltitude);
+        var target = blackboard.get(AiKeys.TARGET, LivingEntity.class);
+
+        if (target == null) {
+            return;
+        }
+
+        var offset = mob.position().subtract(target.position());
+        var heading = Vec3.directionFromRotation(0.0F, mob.getYRot());
+        orbitSign = offset.x * heading.z - offset.z * heading.x > 0.0D ? -1 : 1;
     }
 
     @Override
@@ -51,71 +61,30 @@ public final class AerialRepositionAction<E extends Mob> implements Action<E> {
         }
 
         var target = blackboard.get(AiKeys.TARGET, LivingEntity.class);
+
         if (target == null || !target.isAlive()) {
             return ActionStatus.FAILURE;
         }
 
-        var targetCruiseY = target.getY() + cruiseAltitude;
-        var mobY = mob.getY();
-        var yDiff = targetCruiseY - mobY;
-
-        double verticalVel;
-        if (yDiff > 0.8D) {
-            verticalVel = Math.min(climbRate, yDiff * 0.2D);
-        } else if (yDiff < -1.5D) {
-            verticalVel = Math.max(-climbRate * ALTITUDE_HOLD_DAMP, yDiff * 0.05D);
-        } else {
-            verticalVel = mob.getDeltaMovement().y * 0.6D;
-        }
-
-        var dx = target.getX() - mob.getX();
-        var dz = target.getZ() - mob.getZ();
-        var horizLen = Math.sqrt(dx * dx + dz * dz);
-
-        var orbitX = 0D;
-        var orbitZ = 0D;
-        if (horizLen > 0.5D) {
-            orbitX = (-dz / horizLen) * orbitSign * flightSpeed * ORBIT_SPEED_FRACTION;
-            orbitZ = (dx / horizLen) * orbitSign * flightSpeed * ORBIT_SPEED_FRACTION;
-
-            var minOrbitRadius = 8.0D;
-            if (horizLen < minOrbitRadius) {
-                orbitX += (-dx / horizLen) * flightSpeed * 0.35D;
-                orbitZ += (-dz / horizLen) * flightSpeed * 0.35D;
-            }
-        }
-
-        mob.setDeltaMovement(orbitX, verticalVel, orbitZ);
-        mob.hasImpulse = true;
-
-        if (Math.abs(orbitX) + Math.abs(orbitZ) > 0.01D) {
-            var yaw = (float) (Math.atan2(orbitZ, orbitX) * (180.0D / Math.PI)) - 90.0F;
-            mob.setYRot(yaw);
-            mob.yBodyRot = yaw;
-            mob.yHeadRot = yaw;
-        }
-
-        var targetPitch = verticalVel > 0.05D ? -20.0F : (verticalVel < -0.05D ? 15.0F : 0.0F);
-        mob.setXRot(mob.getXRot() + (targetPitch - mob.getXRot()) * 0.15F);
-
-        if (cooldowns.ready(AiKeys.SWOOP_COOLDOWN) && yDiff <= 1.0D) {
+        if (cooldowns.ready(cooldownKey)) {
             return ActionStatus.SUCCESS;
         }
 
-        AiDebugUtils.sendParticlePath(
-            mob,
-            mob.position(),
-            new Vec3(target.getX(), target.getY() + cruiseAltitude, target.getZ())
-        );
+        var offset = mob.position().subtract(target.position()).multiply(1.0D, 0.0D, 1.0D);
+        var outward = offset.lengthSqr() < 0.25D
+            ? Vec3.directionFromRotation(0.0F, mob.getYRot())
+            : offset.normalize();
+        var waypoint = target.position()
+            .add(outward.yRot(LEAD_ANGLE * orbitSign).scale(orbitRadius))
+            .add(0.0D, cruiseAltitude, 0.0D);
+
+        mob.getFlight().cruise(mob, waypoint, flightSpeed, ACCELERATION);
+        AiDebugUtils.sendParticlePath(mob, mob.position(), waypoint);
         return ActionStatus.RUNNING;
     }
 
     @Override
-    public void stop(E mob, Blackboard blackboard, ActionStatus reason) {
-        mob.setXRot(0);
-        var vel = mob.getDeltaMovement();
-        mob.setDeltaMovement(vel.x * 0.5D, vel.y * 0.7D, vel.z * 0.5D);
-    }
+    public void stop(E mob, Blackboard blackboard, ActionStatus reason) {}
 
     @Override
     public boolean isInterruptible() {
@@ -125,10 +94,5 @@ public final class AerialRepositionAction<E extends Mob> implements Action<E> {
     @Override
     public int priority() {
         return priority;
-    }
-
-    private double getTargetY(E mob, Blackboard blackboard) {
-        var target = blackboard.get(AiKeys.TARGET, LivingEntity.class);
-        return target != null ? target.getY() : mob.getY();
     }
 }

@@ -7,6 +7,8 @@ import net.minecraft.world.phys.Vec3;
 import mod.azure.arachnids.ai.core.*;
 import mod.azure.arachnids.ai.transport.BrainBugCarrySystem;
 import mod.azure.arachnids.ai.util.MovementUtils;
+import mod.azure.arachnids.colony.ColonyManager;
+import mod.azure.arachnids.colony.hive.HiveTravel;
 import mod.azure.arachnids.mob.brainbug.BrainBug;
 import mod.azure.arachnids.mob.chariotbug.ChariotBug;
 
@@ -18,11 +20,15 @@ public final class SeekBrainBugAction implements Action<ChariotBug> {
 
     private static final double MOUNT_DISTANCE_SQ = MOUNT_DISTANCE * MOUNT_DISTANCE;
 
+    private static final double DIRECT_RANGE_SQR = 36.0D;
+
     private final double speed;
 
     private final int priority;
 
     private final int[] steerBias = { 0 };
+
+    private final HiveTravel travel = new HiveTravel();
 
     private BrainBug target;
 
@@ -34,6 +40,7 @@ public final class SeekBrainBugAction implements Action<ChariotBug> {
     @Override
     public void start(ChariotBug mob, Blackboard blackboard, Cooldowns cooldowns) {
         this.target = findBrainBug(mob);
+        travel.reset();
     }
 
     @Override
@@ -61,6 +68,26 @@ public final class SeekBrainBugAction implements Action<ChariotBug> {
             return registered ? ActionStatus.SUCCESS : ActionStatus.FAILURE;
         }
 
+        var colony = ColonyManager.get().get(target);
+
+        if (colony != null && colony.getHive().isInside(target.blockPosition())) {
+            if (distSq <= DIRECT_RANGE_SQR && mob.hasLineOfSight(target)) {
+                HiveTravel.steer(mob, target.position(), speed);
+            } else if (
+                travel.moveTo(
+                    mob,
+                    colony.getHive(),
+                    target.blockPosition(),
+                    MOUNT_DISTANCE,
+                    speed
+                ) == HiveTravel.Status.STUCK
+            ) {
+                return ActionStatus.FAILURE;
+            }
+
+            return ActionStatus.RUNNING;
+        }
+
         var direction = target.position().subtract(mob.position());
         var movement = direction.normalize().scale(speed);
         var safe = MovementUtils.findSafeMovement(mob, movement, steerBias);
@@ -78,6 +105,8 @@ public final class SeekBrainBugAction implements Action<ChariotBug> {
 
     @Override
     public void stop(ChariotBug mob, Blackboard blackboard, ActionStatus reason) {
+        travel.reset();
+        mob.getNavigation().stop();
         mob.setDeltaMovement(
             mob.getDeltaMovement().x * 0.25D,
             mob.getDeltaMovement().y,

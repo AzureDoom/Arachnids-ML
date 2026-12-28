@@ -5,22 +5,30 @@ import mod.azure.azurelib.common.hitbox.AzHitboxSet;
 import mod.azure.azurelib.common.hitbox.AzHitboxes;
 import mod.azure.azurelib.common.util.MoveAnalysis;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 
 import mod.azure.arachnids.CommonMod;
 import mod.azure.arachnids.ai.core.MobBrainRuntime;
+import mod.azure.arachnids.ai.crawl.SurfaceCrawl;
+import mod.azure.arachnids.ai.crawl.SurfaceCrawler;
 import mod.azure.arachnids.ai.group.SquadRegistry;
 import mod.azure.arachnids.ai.util.NearestHostileTargetSelector;
 import mod.azure.arachnids.ai.util.TargetingSystem;
@@ -30,7 +38,16 @@ import mod.azure.arachnids.registry.SoundRegistry;
 import mod.azure.arachnids.util.MobUtils;
 import mod.azure.arachnids.util.ModTags;
 
-public class WorkerBug extends PathfinderMob implements AzHitboxHolder {
+public class WorkerBug extends PathfinderMob implements SurfaceCrawler, AzHitboxHolder {
+
+    private static final SurfaceCrawl.Keys CRAWL_KEYS = new SurfaceCrawl.Keys(
+        SynchedEntityData.defineId(WorkerBug.class, EntityDataSerializers.BOOLEAN),
+        SynchedEntityData.defineId(WorkerBug.class, EntityDataSerializers.BOOLEAN),
+        SynchedEntityData.defineId(WorkerBug.class, EntityDataSerializers.DIRECTION),
+        SynchedEntityData.defineId(WorkerBug.class, EntityDataSerializers.VECTOR3)
+    );
+
+    private final SurfaceCrawl surfaceCrawl = new SurfaceCrawl(this, CRAWL_KEYS);
 
     private final MobBrainRuntime<WorkerBug> brainRuntime;
 
@@ -54,7 +71,7 @@ public class WorkerBug extends PathfinderMob implements AzHitboxHolder {
 
     @Override
     public float maxUpStep() {
-        return 3F;
+        return surfaceCrawl.stepHeight(3F);
     }
 
     @Override
@@ -104,11 +121,13 @@ public class WorkerBug extends PathfinderMob implements AzHitboxHolder {
             if (colony != null)
                 this.setPersistenceRequired();
             brainRuntime.tick();
+            surfaceCrawl.tickServer();
 
             if (this.isOnFire() && this.tickCount % 2 == 0) {
                 MobUtils.spawnFireParticles(this, (ServerLevel) this.level());
             }
         } else {
+            surfaceCrawl.tickClient();
             updateAnimations();
         }
 
@@ -143,7 +162,9 @@ public class WorkerBug extends PathfinderMob implements AzHitboxHolder {
     }
 
     public void updateAnimations() {
-        var isMovingOnGround = moveAnalysis.isMovingHorizontally() && onGround();
+        var isMovingOnGround = surfaceCrawl.isClinging()
+            ? surfaceCrawl.isMoving()
+            : moveAnalysis.isMovingHorizontally() && onGround();
 
         if (this.isDeadOrDying() || this.getHealth() <= 0) {
             animationDispatcher.clientDeath();
@@ -182,6 +203,46 @@ public class WorkerBug extends PathfinderMob implements AzHitboxHolder {
     @Override
     protected void playStepSound(@NotNull BlockPos pos, @NotNull BlockState blockIn) {
         this.playSound(SoundRegistry.WARRIOR_MOVING.get(), 0.15F, 1.0F);
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.@NotNull Builder builder) {
+        super.defineSynchedData(builder);
+        SurfaceCrawl.define(builder, CRAWL_KEYS);
+    }
+
+    @Override
+    public void onSyncedDataUpdated(@NotNull EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+
+        if (surfaceCrawl != null) {
+            surfaceCrawl.onDataUpdated(key);
+        }
+    }
+
+    @Override
+    public SurfaceCrawl getSurfaceCrawl() {
+        return surfaceCrawl;
+    }
+
+    @Override
+    protected @NotNull EntityDimensions getDefaultDimensions(@NotNull Pose pose) {
+        var upright = super.getDefaultDimensions(pose);
+        return surfaceCrawl == null ? upright : surfaceCrawl.fit(upright);
+    }
+
+    @Override
+    public void travel(@NotNull Vec3 movement) {
+        if (!surfaceCrawl.travel()) {
+            super.travel(movement);
+        }
+    }
+
+    @Override
+    public void push(double x, double y, double z) {
+        if (!surfaceCrawl.isOffFloor()) {
+            super.push(x, y, z);
+        }
     }
 
     @Override

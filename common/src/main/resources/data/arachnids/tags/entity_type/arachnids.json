@@ -2,8 +2,11 @@
   "replace": false,
   "values": [
     "arachnids:warrior",
+    "arachnids:tiger_warrior",
+    "arachnids:plasma_warrior",
     "arachnids:worker",
     "arachnids:hopper",
+    "arachnids:firefly",
     "arachnids:chariot",
     "arachnids:brainbug",
     "arachnids:tanker",
